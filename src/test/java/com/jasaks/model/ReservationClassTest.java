@@ -52,7 +52,7 @@ class ReservationClassTest {
                 new HashSet<>());
         roomB = new Space(place, "Room B", 12, new BigDecimal("30.00"),
                 new HashSet<>());
-        booker1 = new Booker("karin", "Karin Novelia");
+        booker1 = new Booker("booker1", "Karin Novelia");
     }
 
     private Reservation newBooking() {
@@ -77,7 +77,7 @@ class ReservationClassTest {
         void book() {
             Place place = new Place("Butler Library", "America/New_York",
                     LocalTime.of(8, 0), LocalTime.of(20, 0), 24, 50);
-            booking = new Reservation(new Booker("alex", "Alex Lee"),
+            booking = new Reservation(new Booker("booker2", "Shriya Mani"),
                     new Space(place, "Room A", 6, new BigDecimal("20.00"),
                             new HashSet<>()),
                     TEN, NOON, 4, new BigDecimal("40.00"));
