@@ -17,6 +17,8 @@ import com.jasaks.model.Reservation;
 import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Space;
 
+import javax.swing.text.html.Option;
+
 /**
  * In-memory stand-ins for the JPA repositories, shared by the class tests.
  *
@@ -178,6 +180,10 @@ public final class InMemoryRepositories {
 
         public Optional<Space> findById(final Long id) {
             return Optional.ofNullable(rows.get(id));
+        }
+
+        public Optional<Space> lockById(final Long id) {
+            return findById(id);
         }
 
         public List<Space> findAll() {
