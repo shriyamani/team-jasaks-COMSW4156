@@ -33,21 +33,12 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Shared setup for the API tests.
  *
- * <p>Starts the whole application and sends real HTTP requests through
+ * Starts the whole application and sends real HTTP requests through
  * MockMvc. Before each test it saves one place, one space and two bookers
  * through the repositories; after each test the transaction is rolled back.
  * Tests then work only through HTTP.
  *
- * <p>The fixture:
- * <ul>
- *   <li>{@code place}: "API Test Hall", America/New_York, open 08:00 to
- *       20:00, refund 50% if cancelled at least 24 hours ahead</li>
- *   <li>{@code room}: "Room A" at that place, capacity 6, 20.00 an hour,
- *       no amenities</li>
- *   <li>bookers {@code alex} and {@code sam}</li>
- * </ul>
- *
- * <p>Place names are unusual on purpose: the search endpoint looks places up
+ * Place names are unusual on purpose: the search endpoint looks places up
  * by name, and a name shared with leftover data would make that lookup fail.
  */
 @SpringBootTest
@@ -76,15 +67,15 @@ public abstract class ApiTestBase {
     protected Place place;
     protected Space room;
     protected Booker booker1;
-    protected Booker sam;
+    protected Booker booker2;
 
     @BeforeEach
     void saveFixture() {
         place = places.save(new Place(PLACE_NAME, "America/New_York",
                 LocalTime.of(8, 0), LocalTime.of(20, 0), 24, 50));
         room = saveSpace(place, "Room A", 6, "20.00", Set.of());
-        booker1 = bookers.save(new Booker("alex", "Alex Lee"));
-        sam = bookers.save(new Booker("sam", "Sam Park"));
+        booker1 = bookers.save(new Booker("booker1", "Karin Novelia"));
+        booker2 = bookers.save(new Booker("booker2", "Shriya Mani"));
     }
 
     // ------------------------------------------------------------ data
