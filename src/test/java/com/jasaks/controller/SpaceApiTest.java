@@ -392,11 +392,7 @@ class SpaceApiTest extends ApiTestBase {
                     .andExpect(status().isUnprocessableContent());
         }
 
-        /*
-         * E6-11. Known bug: the 24-hour check counts whole hours, so 24h 30m
-         * passes. Fails until fixed. Tagged known-bug so CI can exclude it
-         * deliberately (see API_TESTS.md).
-         */
+        /** Invalid boundary partition for more than 24 hours but below 25 hours */
         @Test
         void rejectsTwentyFourHoursAndThirtyMinutes() throws Exception {
             allDayRoom();
@@ -441,12 +437,8 @@ class SpaceApiTest extends ApiTestBase {
                             included ? hasItem(id) : not(hasItem(id))));
         }
 
-        /*
-         * E6-20. Known bug: minCapacity is never validated, because the
-         * controller builds SpaceSearchRequest itself. Fails until fixed.
-         */
+        /** Invalid partition for minCapacity < 0 or is negative value */
         @Test
-        @Tag("known-bug")
         void rejectsANegativeMinimumCapacity() throws Exception {
             mvc.perform(searchAt(PLACE_NAME, "2030-06-03T10:00",
                             "2030-06-03T12:00", "-1"))

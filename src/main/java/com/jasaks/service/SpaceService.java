@@ -35,6 +35,9 @@ public class SpaceService {
     /** Repository for reservation lookups. */
     private final ReservationRepository reservationRepository;
 
+    /** Longest window a search can cover */
+    private static final Duration MAX_SEARCH_LENGTH = Duration.ofHours(24);
+
     /**
      * Creates a service backed by the given repositories.
      *
@@ -165,6 +168,29 @@ public class SpaceService {
                 .intValueExact();
 
         if (totalHours > 24) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "startTime and endTime duration must be less than"
+                            + " 24 hours");
+        }
+
+        if (request.minCapacity() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "minCapacity must be 0 or more");
+        }
+
+        if (request.startTime().toLocalTime().isBefore(openTime)
+                || request.endTime().toLocalTime().isAfter(closeTime)) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNPROCESSABLE_CONTENT,
+                    "startTime and endTime must be between " + openTime
+                            + " and " + closeTime + ".");
+        }
+
+        final Duration length = Duration.between(
+                request.startTime(), request.endTime());
+
+        if (length.compareTo(MAX_SEARCH_LENGTH) > 0) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "startTime and endTime duration must be less than"
