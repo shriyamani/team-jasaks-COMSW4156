@@ -403,6 +403,7 @@ public class ReservationService {
     private void requireNoOverlap(final Space space,
             final LocalDateTime start, final LocalDateTime end,
             final Long excludeId) {
+        spaceRepository.lockById(space.getSpaceId());
         final boolean clash = excludeId == null
                 ? reservationRepository.hasOverlap(
                         space.getSpaceId(), start, end)
