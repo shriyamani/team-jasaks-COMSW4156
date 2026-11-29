@@ -49,7 +49,7 @@ class ReportServiceClassTest {
     private Spaces spaces;
     private Reservations reservations;
     private ReportService service;
-    private Booker alex;
+    private Booker booker1;
 
     private Place butler;
     private Space roomA;
@@ -65,7 +65,7 @@ class ReportServiceClassTest {
                 fake(PlaceRepository.class, places),
                 fake(SpaceRepository.class, spaces),
                 fake(ReservationRepository.class, reservations));
-        alex = new Booker("alex", "Alex Lee");
+        booker1 = new Booker("karin", "Karin Novelia");
 
         butler = places.save(new Place("Butler Library", "America/New_York",
                 LocalTime.of(8, 0), LocalTime.of(16, 0), 24, 50));
@@ -223,7 +223,7 @@ class ReportServiceClassTest {
     private Reservation book(final Space space, final String start,
                              final String end, final int groupSize,
                              final String price) {
-        return reservations.save(new Reservation(alex, space,
+        return reservations.save(new Reservation(booker1, space,
                 LocalDateTime.parse(start), LocalDateTime.parse(end),
                 groupSize, new BigDecimal(price)));
     }
