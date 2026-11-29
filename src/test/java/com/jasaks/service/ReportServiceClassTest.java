@@ -27,7 +27,7 @@ import com.jasaks.support.InMemoryRepositories.Reservations;
 import com.jasaks.support.InMemoryRepositories.Spaces;
 
 /**
- * Class test for {@link ReportService}.
+ * Class test for ReportService.
  *
  * This class loads one realistic week into in-memory
  * repositories and checks every metric against values worked out by hand,

@@ -24,14 +24,13 @@ import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestMethodOrder;
 
 /**
- * Class test for the {@link Reservation} entity.
+ * Class test for the Reservation entity.
  *
- * {@code ReservationTest} (unit) checks each method on a fresh object.
  * This class uses one object across several method calls, the way the
- * service does over a booking's life: construct, persist ({@code onCreate}),
+ * service does over a booking's life: construct, persist onCreate
  * modify through the setters, then cancel. It checks that state set by one
  * method is what the next method works from, for example that
- * {@code cancel} validates the refund against the price set by a modify,
+ * cancel validates the refund against the price set by a modify,
  * not the original price.
  */
 @Tag("class")

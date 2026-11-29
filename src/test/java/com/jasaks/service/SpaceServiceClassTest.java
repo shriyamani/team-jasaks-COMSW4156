@@ -138,11 +138,10 @@ class SpaceServiceClassTest {
         assertEquals(2, service.getSpaces(butler.getPlaceId()).size());
     }
 
-    /*
-     * Documents current behavior: a cancelled booking frees the slot for
+    /**
+     * Documents current behavior: a canceled booking frees the slot for
      * search, but deleteSpace still refuses, because existsBySpaceSpaceId
-     * counts reservations of any status. Change this test if you decide a
-     * space with only cancelled bookings should be deletable.
+     * counts reservations of any status.
      */
     @Test
     void aCancelledBookingFreesTheSlotButStillBlocksDeletion() {
@@ -182,8 +181,6 @@ class SpaceServiceClassTest {
         assertEquals(lerner.getPlaceId(), placeId);
         assertEquals(1, search(lerner, "09:00", "10:00", 1, Set.of()).size());
     }
-
-    // ---------------------------------------------------------------- helpers
 
     private static SpaceRequest request(final String name, final int capacity,
                                         final String rate,
