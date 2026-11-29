@@ -453,9 +453,8 @@ public class ReservationRepositoryTest {
         }
 
         /**
-         * Documents current behavior: a canceled reservation still counts,
+         * A canceled reservation still counts as we want to keep any refund records,
          * so a space whose only booking was canceled cannot be deleted.
-         * Change this test if that rule changes.
          */
         @Test
         public void countsCancelledReservations() {
