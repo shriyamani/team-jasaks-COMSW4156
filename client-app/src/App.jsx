@@ -73,8 +73,18 @@ export default function App() {
   function loadSpaces() {
     performAction(async () => {
       const data = await getSpaces();
+      const normalized = Array.isArray(data) ? data : [];
 
-      setSpaces(Array.isArray(data) ? data : []);
+      setSpaces(normalized);
+
+      const uniquePlaceNames = [...new Set(
+        normalized.map((space) => space.placeName).filter(Boolean)
+      )];
+
+      if (uniquePlaceNames.length === 1) {
+        setPlaceId(uniquePlaceNames[0]);
+      }
+
       setMessage("Spaces loaded successfully.");
     });
   }
@@ -90,7 +100,14 @@ export default function App() {
 
       let placeName = placeId.trim();
 
-      if (/^\d+$/.test(placeName)) {
+      const matchingLoadedSpace = spaces.find((space) => {
+        const name = space.spaceName || space.name;
+        return name && name.toLowerCase() === placeName.toLowerCase();
+      });
+
+      if (matchingLoadedSpace?.placeName) {
+        placeName = matchingLoadedSpace.placeName;
+      } else if (/^\d+$/.test(placeName)) {
         const matchingSpaces = await getSpaces(Number(placeName));
 
         if (!Array.isArray(matchingSpaces) || matchingSpaces.length === 0) {
@@ -151,6 +168,10 @@ export default function App() {
 
       const data = await getReservations(userId.trim());
       setReservations(Array.isArray(data) ? data : []);
+
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
     });
   }
 
@@ -315,7 +336,7 @@ export default function App() {
             <h2>Find Available Spaces</h2>
 
             <div className="panel">
-              <label>Place ID or Place Name</label>
+              <label>Place Name or Place ID</label>
 
               <input
                 value={placeId}
@@ -403,6 +424,10 @@ export default function App() {
                         space.hourlyRate ?? space.pricePerHour ?? "N/A"
                       }
                     </p>
+
+                    {space.estPrice != null && (
+                      <p>Estimated Price: ${Number(space.estPrice).toFixed(2)}</p>
+                    )}
 
                     <button
                       onClick={() => setSelectedSpace(String(id))}
