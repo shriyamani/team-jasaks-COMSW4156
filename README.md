@@ -684,5 +684,61 @@ checkstyle and test reports, and refine the endpoints logic.
 - README.md
 
 
+## Client Application 
+
+### Room Booking Client Application ###
+#### Overview
+
+The Room Booking Client is an independent web application that allows users to interact with the space booking API and it's located in the client-app folder.
+
+The client communicates with the service through HTTP requests and JSON responses and does not directly access the service's database or depend on its internal implementation.
+
+
+#### Features
+- Browse and search available spaces
+- Filter spaces by place, time, capacity, and amenities
+- Create room reservations
+- View and modify existing reservations.
+- Cancel reservations and view refund information.
+- View personal usage: total spending, booked hours, upcoming bookings, and past booking
+
+#### Technology Stack
+- React
+- Vite
+- JavaScript
+- HTML/CSS
+- Fetch API
+-  Installation
+
+#### To build and run application
+
+Navigate to the client application directory:
+```
+cd client-app
+```
+
+Install dependencies:
+```
+npm install
+```
+Configuration
+
+Create a .env file in the client-app directory and set service URL. Ex:
+```
+VITE_API_BASE_URL=http://localhost:8080
+```
+Replace the URL with the deployed cloud API service URL when connecting to the cloud service. Refer to .env.example if needed.
+
+##### Running the Client
+
+Start the development server:
+```
+npm run dev
+```
+
+Open the URL displayed in the terminal, usually:
+http://localhost:3000
+
+
 
 
