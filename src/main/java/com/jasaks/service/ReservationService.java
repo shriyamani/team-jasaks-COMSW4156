@@ -152,12 +152,12 @@ public class ReservationService {
      * its cancellation policy and the time until the reservation starts.
      * 
      * @param reservation the reservation to calculate the refund for
+     * @param currentTimeInPlace the current time in the place's time zone
      * @return the refund amount
      */
-    private BigDecimal calculateRefund(final Reservation reservation) {
+    private BigDecimal calculateRefund(final Reservation reservation,
+            final LocalDateTime currentTimeInPlace) {
         Place place = reservation.getSpace().getPlace();
-        final ZoneId placeZone = ZoneId.of(place.getTimeZone());
-        final LocalDateTime currentTimeInPlace = LocalDateTime.now(placeZone);
 
         final Duration timeUntilStart = Duration.between(
             currentTimeInPlace,
@@ -183,13 +183,13 @@ public class ReservationService {
      * based on the cancellation policy and timing.
      * 
      * @param reservation
+     * @param currentTimeInPlace the current time in the place's time zone
      * @return the explanation string
      */
-    private String getRefundExplanation(final Reservation reservation) {
+    private String getRefundExplanation(final Reservation reservation,
+            final LocalDateTime currentTimeInPlace) {
         Place place = reservation.getSpace().getPlace();
-        final ZoneId placeZone = ZoneId.of(place.getTimeZone());
-        final LocalDateTime currentTimeInPlace = LocalDateTime.now(placeZone);
-        
+
         final Duration timeUntilStart = java.time.Duration.between(
             currentTimeInPlace,
             reservation.getStartTime()
@@ -242,15 +242,18 @@ public class ReservationService {
             );
         }
 
-        if (!reservation.getStartTime().isAfter(LocalDateTime.now(ZoneId.of(
-            reservation.getSpace().getPlace().getTimeZone())))) {
+        // Read the clock once so the refund and its explanation agree.
+        final LocalDateTime now = LocalDateTime.now(ZoneId.of(
+            reservation.getSpace().getPlace().getTimeZone()));
+
+        if (!reservation.getStartTime().isAfter(now)) {
             throw new ResponseStatusException(
                 HttpStatus.CONFLICT,
                 "Reservation has already started or passed"
             );
         }
 
-        BigDecimal refund = calculateRefund(reservation);
+        BigDecimal refund = calculateRefund(reservation, now);
 
         reservation.cancel(refund);
         reservationRepository.save(reservation);
@@ -260,7 +263,7 @@ public class ReservationService {
             reservation.getStatus(),
             reservation.getRefundAmount(),
             reservation.getCancelledAt(),
-            getRefundExplanation(reservation)
+            getRefundExplanation(reservation, now)
         );
     }
 
