@@ -297,7 +297,7 @@ GET /api/reservations?userId=B123&startDate=2026-12-01T00:00&endDate=2026-12-31T
 **Endpoint:** `GET /api/spaces/search`
 
 - **Input** (query parameters):
-    - `placeName`: name of the place to search for spaces in (String)
+    - `placeName`: name of the place to search for spaces in (String). If several places have this name, the one with the lowest `placeId` is used.
     - `startTime`: start time for desired reservation (String in `YYYY-MM-DDTHH:mm` format)
     - `endTime`: end time for desired reservation (String in `YYYY-MM-DDTHH:mm` format)
     - `minCapacity`: minimum number of people the space must hold (Integer)
@@ -624,6 +624,34 @@ mvn checkstyle:check
 ![Checkstyle run: 0 violations](reports/checkstyle-clean.png)
 
 The latest run reports **0 violations**. The full report is committed at [`reports/checkstyle-result.xml`](reports/checkstyle-result.xml).
+
+## Static Analysis
+
+We use **PMD** as our static bug finder, with the `bestpractices`, `errorprone` and `performance` rule sets configured in `pom.xml`. It runs in CI and fails the build on any violation.
+
+**From the root directory, run:**
+```bash
+mvn pmd:pmd pmd:check
+```
+
+The first run found 4 violations, which we fixed. The run after the fixes finds none.
+
+| Report | Violations |
+|---|---|
+| [`reports/static-analysis/pmd-before-2026-12-01.html`](reports/static-analysis/pmd-before-2026-12-01.html) | 4 |
+| [`reports/static-analysis/pmd-after-2026-12-01.html`](reports/static-analysis/pmd-after-2026-12-01.html) | 0 |
+
+Those 4 were low-level issues rather than real bugs, so we also tried the stricter `design`, `multithreading` and `security` rule sets. That run ([`pmd-stricter-rules-attempt-2026-12-01.html`](reports/static-analysis/pmd-stricter-rules-attempt-2026-12-01.html)) reported 58 violations, but none were bugs: most were "Law of Demeter" warnings on getter chains, plus complexity and "data class" warnings on our entities. We left those rule sets out of the build for that reason.
+
+Since PMD did not find real bugs, we also ran an **AI code review** (Claude Code) over the service code. It found 3 bugs, which we fixed:
+
+| Bug | Fix |
+|---|---|
+| Space search threw `LazyInitializationException` when called outside a transaction | `findAvailableSpaces` is now transactional |
+| `GET /api/spaces/search` returned 500 when two places had the same name | The lookup returns the place with the lowest ID |
+| A cancellation at the refund deadline could return a refund with a "No refund" explanation | The current time is read once per cancellation |
+
+The review reports are [`ai-review-before-2026-12-01.md`](reports/static-analysis/ai-review-before-2026-12-01.md) and [`ai-review-after-2026-12-01.md`](reports/static-analysis/ai-review-after-2026-12-01.md).
 
 
 ## Third-Party Code
