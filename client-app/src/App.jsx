@@ -128,7 +128,18 @@ export default function App() {
         params.amenities = amenities.trim();
       }
 
-      const data = await searchSpaces(params);
+      const data = await (async () => {
+        try {
+          return await searchSpaces(params);
+        } catch (searchError) {
+          if (
+            searchError.message?.toLowerCase().includes("place not found")
+          ) {
+            throw new Error("No place or spaces were found for that place name.");
+          }
+          throw searchError;
+        }
+      })();
 
       setSpaces(Array.isArray(data) ? data : []);
       setMessage("Search completed.");
@@ -336,7 +347,7 @@ export default function App() {
             <h2>Find Available Spaces</h2>
 
             <div className="panel">
-              <label>Place Name or Place ID</label>
+              <label>Space Name or Place (Name or ID)</label>
 
               <input
                 value={placeId}
