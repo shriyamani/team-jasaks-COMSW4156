@@ -1,6 +1,7 @@
 package com.jasaks.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -45,5 +46,21 @@ public final class ClientServiceTest {
         assertNotNull(response.createdAt());
         assertEquals("Study Room App", response.name());
         verify(clientRepository).save(any(Client.class));
+    }
+
+    /**
+     * Checks that two client registrations receive distinct clientIds.
+     */
+    @Test
+    void twoRegistrationsGenerateDifferentClientIds() {
+        when(clientRepository.save(any(Client.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        final ClientResponse first = clientService.registerClient(
+                new ClientRequest("App One"));
+        final ClientResponse second = clientService.registerClient(
+                new ClientRequest("App Two"));
+
+        assertNotEquals(first.clientId(), second.clientId());
     }
 }

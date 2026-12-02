@@ -12,22 +12,29 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Internal integration tests for POST /api/bookers via MockMvc and H2.
+ * Internal integration tests for /api/bookers via MockMvc and H2.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class BookerControllerTests {
 
-    /** Simulates HTTP requests to the controller. */
+    /** Maximum allowed bookerId length. */
+    private static final int MAX_ID_LENGTH = 64;
+
+    /** Maximum allowed booker name length. */
+    private static final int MAX_NAME_LENGTH = 100;
+
+    /** Simulates HTTP requests to the controller without a real server. */
     @Autowired
     private MockMvc mockMvc;
 
-    /** Real repo used to seed and verify booker rows. */
+    /** Real H2-backed repository used to seed and verify booker rows. */
     @Autowired
     private BookerRepository bookerRepository;
 
@@ -36,7 +43,7 @@ class BookerControllerTests {
     private ReservationRepository reservationRepository;
 
     /**
-     * Clears test data before each test.
+     * Clears test data before each test so tests stay independent.
      */
     @BeforeEach
     void cleanDatabase() {
@@ -53,7 +60,7 @@ class BookerControllerTests {
     void registerBookerReturnsCreated() throws Exception {
         final String body = """
                 {
-                  "bookerId": "booker-1",
+                  "bookerId": "booker-1.test_user",
                   "name": "Alice Smith"
                 }
                 """;
@@ -62,10 +69,10 @@ class BookerControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.bookerId").value("booker-1"))
+                .andExpect(jsonPath("$.bookerId").value("booker-1.test_user"))
                 .andExpect(jsonPath("$.name").value("Alice Smith"));
 
-        assertTrue(bookerRepository.existsById("booker-1"));
+        assertTrue(bookerRepository.existsById("booker-1.test_user"));
     }
 
     /**
@@ -91,16 +98,17 @@ class BookerControllerTests {
     }
 
     /**
-     * Checks that blank bookerId or name fields return 400 Bad Request.
+     * Checks that a blank bookerId with a valid name returns 400.
      *
      * @throws Exception if the MockMvc request fails
      */
     @Test
-    void registerBookerBlankFieldsReturnsBadRequest() throws Exception {
+    void registerBookerBlankIdWithValidNameReturnsBadRequest()
+            throws Exception {
         final String body = """
                 {
-                  "bookerId": "",
-                  "name": ""
+                  "bookerId": "   ",
+                  "name": "Alice Smith"
                 }
                 """;
 
@@ -108,5 +116,126 @@ class BookerControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Checks that a valid bookerId with a blank name returns 400.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerValidIdWithBlankNameReturnsBadRequest()
+            throws Exception {
+        final String body = """
+                {
+                  "bookerId": "alice",
+                  "name": "   "
+                }
+                """;
+
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Checks that bookerIds with trailing spaces or invalid chars fail.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerInvalidIdPatternReturnsBadRequest() throws Exception {
+        final String trailingSpaceBody = """
+                {
+                  "bookerId": "alice ",
+                  "name": "Alice"
+                }
+                """;
+        final String invalidCharBody = """
+                {
+                  "bookerId": "alice@test",
+                  "name": "Alice"
+                }
+                """;
+
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(trailingSpaceBody))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invalidCharBody))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Checks that a bookerId longer than 64 characters returns 400.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerIdExceedingLimitReturnsBadRequest() throws Exception {
+        final String tooLongId = "a".repeat(MAX_ID_LENGTH + 1);
+        final String body = """
+                {
+                  "bookerId": "%s",
+                  "name": "Alice"
+                }
+                """.formatted(tooLongId);
+
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Checks that a booker name longer than 100 characters returns 400.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerNameExceedingLimitReturnsBadRequest()
+            throws Exception {
+        final String tooLongName = "a".repeat(MAX_NAME_LENGTH + 1);
+        final String body = """
+                {
+                  "bookerId": "alice",
+                  "name": "%s"
+                }
+                """.formatted(tooLongName);
+
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Checks that GET /api/bookers/{bookerId} returns 200 when found.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void getBookerReturnsOk() throws Exception {
+        bookerRepository.save(new Booker("alice", "Alice Smith"));
+
+        mockMvc.perform(get("/api/bookers/alice"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookerId").value("alice"))
+                .andExpect(jsonPath("$.name").value("Alice Smith"));
+    }
+
+    /**
+     * Checks that GET /api/bookers/{bookerId} returns 404 when missing.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void getBookerNotFoundReturnsNotFound() throws Exception {
+        mockMvc.perform(get("/api/bookers/unknown-booker"))
+                .andExpect(status().isNotFound());
     }
 }
