@@ -139,4 +139,51 @@ class ClientControllerTests {
                         .content(body))
                 .andExpect(status().isBadRequest());
     }
+
+    /**
+     * Checks that a client name of exactly 100 characters is accepted (201).
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerClientNameAtLimitReturnsCreated() throws Exception {
+        final String maxLengthName = "a".repeat(MAX_NAME_LENGTH);
+        final String body = """
+                {
+                  "name": "%s"
+                }
+                """.formatted(maxLengthName);
+
+        mockMvc.perform(post("/api/clients")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value(maxLengthName))
+                .andExpect(jsonPath("$.clientId").isNotEmpty());
+    }
+
+    /**
+     * Checks that a malformed JSON body returns 400.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerClientMalformedJsonReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/clients")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": "))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Checks that a request with no body returns 400.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerClientMissingBodyReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/clients")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
 }

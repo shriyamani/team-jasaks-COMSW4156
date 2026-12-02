@@ -214,6 +214,99 @@ class BookerControllerTests {
     }
 
     /**
+     * Checks that a bookerId of exactly 64 characters is accepted (201).
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerIdAtLimitReturnsCreated() throws Exception {
+        final String maxLengthId = "a".repeat(MAX_ID_LENGTH);
+        final String body = """
+                {
+                  "bookerId": "%s",
+                  "name": "Alice"
+                }
+                """.formatted(maxLengthId);
+
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.bookerId").value(maxLengthId));
+
+        assertTrue(bookerRepository.existsById(maxLengthId));
+    }
+
+    /**
+     * Checks that a one-character bookerId, the shortest valid ID,
+     * is accepted (201).
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerSingleCharacterIdReturnsCreated() throws Exception {
+        final String body = """
+                {
+                  "bookerId": "a",
+                  "name": "Alice"
+                }
+                """;
+
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.bookerId").value("a"));
+    }
+
+    /**
+     * Checks that a booker name of exactly 100 characters is accepted (201).
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerNameAtLimitReturnsCreated() throws Exception {
+        final String maxLengthName = "a".repeat(MAX_NAME_LENGTH);
+        final String body = """
+                {
+                  "bookerId": "alice",
+                  "name": "%s"
+                }
+                """.formatted(maxLengthName);
+
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value(maxLengthName));
+    }
+
+    /**
+     * Checks that a malformed JSON body returns 400.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerMalformedJsonReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookerId\": \"alice\", "))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
+     * Checks that a request with no body returns 400.
+     *
+     * @throws Exception if the MockMvc request fails
+     */
+    @Test
+    void registerBookerMissingBodyReturnsBadRequest() throws Exception {
+        mockMvc.perform(post("/api/bookers")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
+
+    /**
      * Checks that GET /api/bookers/{bookerId} returns 200 when found.
      *
      * @throws Exception if the MockMvc request fails
