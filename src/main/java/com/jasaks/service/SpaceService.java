@@ -27,9 +27,6 @@ import java.time.Duration;
 @Service
 public class SpaceService {
 
-    /** Maximum allowed search duration in hours. */
-    private static final Duration MAX_SEARCH_HOURS = Duration.ofHours(24);
-
     /** Repository for space persistence. */
     private final SpaceRepository spaceRepository;
 
@@ -38,6 +35,9 @@ public class SpaceService {
 
     /** Repository for reservation lookups. */
     private final ReservationRepository reservationRepository;
+
+    /** Longest hourly duration window for search. */
+    private static final Duration MAX_SEARCH_DURATION = Duration.ofHours(24);
 
     /**
      * Creates a service backed by the given repositories.
@@ -164,28 +164,19 @@ public class SpaceService {
         LocalTime openTime = searchedPlace.getOpenTime();
         LocalTime closeTime = searchedPlace.getCloseTime();
 
-        Duration totalHours = Duration.between(request.startTime(), request.endTime()).truncatedTo(ChronoUnit.HOURS);
+        final Duration length = Duration.between(
+                request.startTime(), request.endTime());
 
-        if (totalHours.compareTo(MAX_SEARCH_HOURS) <= 0) {
+        if (length.compareTo(MAX_SEARCH_DURATION) > 0) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "startTime and endTime duration must be less than"
                             + " 24 hours");
-        }
+            }
 
         if (request.minCapacity() < 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "minCapacity must be 0 or more");
-        }
-
-        final Duration length = Duration.between(
-                request.startTime(), request.endTime());
-
-        if (length > MAX_SEARCH_HOURS) {
-            throw new ResponseStatusException(
-                    HttpStatus.UNPROCESSABLE_CONTENT,
-                    "startTime and endTime duration must be less than"
-                            + " 24 hours");
         }
 
         if (request.startTime().toLocalTime().isBefore(openTime)
