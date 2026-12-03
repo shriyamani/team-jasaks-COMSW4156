@@ -139,9 +139,10 @@ class SpaceServiceClassTest {
     }
 
     /**
-     * Documents current behavior: a canceled booking frees the slot for
-     * search, but deleteSpace still refuses, because existsBySpaceSpaceId
-     * counts reservations of any status.
+     * A canceled booking frees the slot for search,
+     * but deleteSpace still refuses, because existsBySpaceSpaceId
+     * counts reservations of any status. This allows us to keep
+     * refund records.
      */
     @Test
     void aCancelledBookingFreesTheSlotButStillBlocksDeletion() {
