@@ -523,13 +523,16 @@ service.
     ```
     gcloud sql instances patch jasaks-pg --activation-policy=NEVER --project jasaks-4156-9a0bbf
     ```
-   
-Each run creates a new space named `E2E Room <timestamp>` in place 1000, so no testing run ever interferes with
-another. 
+
+Each run registers its own two client instances (`POST /api/clients`) and its own bookers
+(`POST /api/bookers`) through the client's service functions, and creates a new space named
+`E2E Room <run>` in place 1000, so no testing run ever interferes with another. The seed data
+(`postman/seed.sql`) is only needed for place 1000.
 
 **Generated results**: `reports/e2e-html/index.html`
 
-**Manual E2E Testing**: follow [client-app/e2e/CHECKLIST.md](client-app/e2e/CHECKLIST.md) and record each run in its run log.
+**Manual E2E Testing**: follow [client-app/e2e/CHECKLIST.md](client-app/e2e/CHECKLIST.md) and record each run in its run log. \
+*Before a manual run, clear `room_booking_client_id` and `booker_id` from the browser's Local Storage.*
 
 ## Build and Run
 
@@ -750,12 +753,32 @@ The client communicates with the service through HTTP requests and JSON response
 
 
 #### Features
+- Sign up as a new booker (**Register Booker**) or sign in with an existing Booker ID (**Save User**).
 - Browse and search available spaces
 - Filter spaces by place, time, capacity, and amenities
 - Create room reservations
-- View and modify existing reservations.
+- View your reservations.
 - Cancel reservations and view refund information.
 - View personal usage: total spending, booked hours, upcoming bookings, and past booking
+
+#### What the client does on its own
+
+- When a place ID is typed in the search box, the ID is resolved to the place's name before searching
+- Computes each booker's usage summary (total spending, booked hours, upcoming and past bookings) from their reservations
+
+#### Client registration and bookers
+
+On first start, each copy of the client registers itself with `POST /api/clients` and saves the
+`clientId` it receives in the browser's Local Storage. Every later request sends that ID in the
+`X-Client-ID` header, which is how the service tells client instances apart. A different browser or
+computer registers separately and gets its own ID.
+
+Bookers are separate from client instances: one client instance can be used by many bookers, and one
+booker can use several instances. New bookers sign up with **Register Booker** (`POST /api/bookers`);
+existing bookers sign in with **Save User**, which checks the ID with `GET /api/bookers/{bookerId}`.
+
+If you used an earlier version of the client, delete `room_booking_client_id` and `booker_id` from
+Local Storage once, then reload.
 
 #### Technology Stack
 - React
@@ -782,7 +805,10 @@ Create a .env file in the client-app directory and set service URL. Ex:
 ```
 VITE_API_BASE_URL=http://localhost:8080
 ```
-Replace the URL with the deployed cloud API service URL when connecting to the cloud service. Refer to .env.example if needed.
+Replace the URL with the deployed cloud API service URL when connecting to the cloud service. Refer to .env.example if needed. 
+```
+VITE_API_BASE_URL=https://jasaks-api-371247950821.us-east1.run.app
+```
 
 ##### Running the Client
 
