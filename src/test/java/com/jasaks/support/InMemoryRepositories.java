@@ -16,6 +16,7 @@ import com.jasaks.model.Place;
 import com.jasaks.model.Reservation;
 import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Space;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import javax.swing.text.html.Option;
 
@@ -240,6 +241,23 @@ public final class InMemoryRepositories {
 
         public Optional<Booker> findById(final String id) {
             return Optional.ofNullable(rows.get(id));
+        }
+
+        public boolean existsById(final String id) {
+            return rows.containsKey(id);
+        }
+
+        /**
+         * Like the real repository: a new Booker (isNew) whose id is taken
+         * is an insert with a duplicate key, so it fails instead of
+         * overwriting the existing row.
+         */
+        public Booker saveAndFlush(final Booker b) {
+            if (b.isNew() && rows.containsKey(b.getBookerId())) {
+                throw new DataIntegrityViolationException(
+                        "duplicate key: " + b.getBookerId());
+            }
+            return save(b);
         }
     }
 }
