@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -27,7 +28,7 @@ import java.time.Duration;
 public class SpaceService {
 
     /** Maximum allowed search duration in hours. */
-    private static final int MAX_SEARCH_HOURS = 24;
+    private static final Duration MAX_SEARCH_HOURS = Duration.ofHours(24);
 
     /** Repository for space persistence. */
     private final SpaceRepository spaceRepository;
@@ -37,9 +38,6 @@ public class SpaceService {
 
     /** Repository for reservation lookups. */
     private final ReservationRepository reservationRepository;
-
-    /** Longest window a search can cover. */
-    private static final Duration MAX_SEARCH_HOURS = Duration.ofHours(24);
 
     /**
      * Creates a service backed by the given repositories.
@@ -166,11 +164,9 @@ public class SpaceService {
         LocalTime openTime = searchedPlace.getOpenTime();
         LocalTime closeTime = searchedPlace.getCloseTime();
 
-        int totalHours = BigDecimal.valueOf(Duration.between(
-                request.startTime(), request.endTime()).toHours())
-                .intValueExact();
+        Duration totalHours = Duration.between(request.startTime(), request.endTime()).truncatedTo(ChronoUnit.HOURS);
 
-        if (totalHours > MAX_SEARCH_HOURS) {
+        if (totalHours.compareTo(MAX_SEARCH_HOURS) <= 0) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "startTime and endTime duration must be less than"
