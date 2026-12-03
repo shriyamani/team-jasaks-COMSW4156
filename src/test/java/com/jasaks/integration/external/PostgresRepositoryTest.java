@@ -248,13 +248,13 @@ class PostgresRepositoryTest {
         @Test
         void bookerIdsAreCaseSensitiveInTheDatabase() {
             bookers.saveAndFlush(new Booker("janice", "Janice Wong"));
-            bookers.saveAndFlush(new Booker("janice", "Another Janice"));
+            bookers.saveAndFlush(new Booker("Janice", "Another Janice"));
             entityManager.clear();
 
             assertEquals("Janice Wong",
                     bookers.findById("janice").orElseThrow().getName());
             assertEquals("Another Janice",
-                    bookers.findById("janice").orElseThrow().getName());
+                    bookers.findById("Janice").orElseThrow().getName());
         }
 
         /**
