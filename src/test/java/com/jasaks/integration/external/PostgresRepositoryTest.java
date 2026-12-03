@@ -1,17 +1,18 @@
 package com.jasaks.integration.external;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-
+import com.jasaks.model.Booker;
+import com.jasaks.model.Client;
 import com.jasaks.model.Place;
 import com.jasaks.model.Space;
+import com.jasaks.repository.BookerRepository;
+import com.jasaks.repository.ClientRepository;
 import com.jasaks.repository.PlaceRepository;
 import com.jasaks.repository.SpaceRepository;
 import com.jasaks.support.PostgresContainerConfig;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -22,8 +23,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.transaction.annotation.Transactional;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * External integration: PlaceRepository and SpaceRepository with JPA/Hibernate
@@ -84,18 +88,13 @@ class PostgresRepositoryTest {
             assertNull(places.findIdByName("Butler Library "));
         }
 
-        /*
-         * Documents current behavior: place names are not unique, and two
-         * places with one name make the query fail. The search endpoint then
-         * returns 500. Add a unique constraint on placeName (and flip this
-         * test to expect the second save to fail) or change the query.
+        /** Place names are unique, so findIdByName can never match two
+         * rows. Postgres refuses the second place with the same name.
          */
         @Test
-        void twoPlacesWithTheSameNameMakeTheLookupFail() {
-            places.save(place("Butler Library"));
-
-            assertThrows(IncorrectResultSizeDataAccessException.class,
-                    () -> places.findIdByName("Butler Library"));
+        void aSecondPlaceWithTheSameNameIsRefused() {
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> places.saveAndFlush(place("Butler Library")));
         }
     }
 
@@ -191,6 +190,87 @@ class PostgresRepositoryTest {
                             final Set<String> amenities) {
             return new Space(at, name, 8, new BigDecimal("25.50"),
                     new HashSet<>(amenities));
+        }
+    }
+
+    /**
+     * External integration: BookerRepository and ClientRepository on Postgres.
+     *
+     * Booker is a {@code Persistable}: a booker built with {@code new} is
+     * new, so saving it is always an insert, never a merge into a row that
+     * already has the id. A booker read back from the database is not new,
+     * so saving it is an update. Client has a server-made id and creation
+     * time, which must come back as they were saved.
+     */
+    @Nested
+    class BookerAndClientStorage {
+
+        @Autowired
+        private BookerRepository bookers;
+        @Autowired
+        private ClientRepository clients;
+        @Autowired
+        private EntityManager entityManager;
+
+        /**
+         * The id is taken in the database, not just in memory: the first
+         * booker is flushed and the persistence context cleared, so only
+         * Postgres's primary key can refuse the second insert. After the
+         * failure Postgres aborts the transaction, so nothing more is read.
+         */
+        @Test
+        void aNewBookerWithATakenIdIsRefusedByTheDatabase() {
+            bookers.saveAndFlush(new Booker("janice", "Janice Wong"));
+            entityManager.clear();
+
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> bookers.saveAndFlush(
+                            new Booker("janice", "Someone Else")));
+        }
+
+        @Test
+        void aBookerReadBackIsNotNewAndCanBeRenamed() {
+            bookers.saveAndFlush(new Booker("janice", "Janice  Wong"));
+            entityManager.clear();
+
+            Booker loaded = bookers.findById("janice").orElseThrow();
+            assertFalse(loaded.isNew());
+
+            loaded.setName("Janice Wong-2");
+            bookers.saveAndFlush(loaded);
+            entityManager.clear();
+
+            assertEquals("Janice Wong-2",
+                    bookers.findById("janice").orElseThrow().getName());
+            assertEquals(1, bookers.count());
+        }
+
+        @Test
+        void bookerIdsAreCaseSensitiveInTheDatabase() {
+            bookers.saveAndFlush(new Booker("janice", "Janice Wong"));
+            bookers.saveAndFlush(new Booker("janice", "Another Janice"));
+            entityManager.clear();
+
+            assertEquals("Janice Wong",
+                    bookers.findById("janice").orElseThrow().getName());
+            assertEquals("Another Janice",
+                    bookers.findById("janice").orElseThrow().getName());
+        }
+
+        /**
+         * Postgres keeps timestamps to the microsecond and Instant.now() can
+         * have nanoseconds, so createdAt is compared at microseconds.
+         */
+        @Test
+        void aClientReadsBackWithItsIdNameAndCreationTime() {
+            Client saved = clients.saveAndFlush(
+                    new Client("c-1", "Mobile App"));
+            entityManager.clear();
+
+            Client loaded = clients.findById("c-1").orElseThrow();
+            assertEquals("Mobile App", loaded.getName());
+            assertEquals(saved.getCreatedAt().truncatedTo(ChronoUnit.MICROS),
+                    loaded.getCreatedAt().truncatedTo(ChronoUnit.MICROS));
         }
     }
 }
