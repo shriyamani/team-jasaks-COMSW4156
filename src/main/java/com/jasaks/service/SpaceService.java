@@ -181,7 +181,7 @@ public class SpaceService {
         final Duration length = Duration.between(
                 request.startTime(), request.endTime());
 
-        if (length.compareTo(MAX_SEARCH_HOURS) > 0) {
+        if (length > MAX_SEARCH_HOURS) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "startTime and endTime duration must be less than"
