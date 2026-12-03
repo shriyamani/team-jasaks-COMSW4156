@@ -1,19 +1,29 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import { describe, it, expect, beforeAll, vi } from "vitest";
 import { getSpaces, searchSpaces } from "../src/services/spaceService";
 import {
     createReservation,
     getReservations,
     cancelReservation,
 } from "../src/services/reservationService";
-import { getClientId } from "../src/services/clientIdentity";
+import { getClientId, setClientId } from "../src/services/clientIdentity";
+import { registerClient, ensureClientId } from "../src/services/clientService";
+import { registerBooker, getBooker } from "../src/services/bookerService";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080")
     .replace(/\/$/, "");
 
+// Place 1000 comes from postman/seed.sql (there is no endpoint to create places).
 const PLACE_ID = 1000;
-const BOOKER = "postman-booker-1";
-const OTHER_BOOKER = "postman-booker-2";
 const REFUND_PERCENT = 80;
+
+// Every run registers its own bookers, so runs never see each other's bookings.
+const RUN = Date.now().toString(36);
+const BOOKER = `e2e-booker-1-${RUN}`;
+const OTHER_BOOKER = `e2e-booker-2-${RUN}`;
+const UNKNOWN_BOOKER = `e2e-nobody-${RUN}`;
+
+const CLIENT_ID_KEY = "room_booking_client_id";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const DAY = `${new Date().getFullYear() + 1}-06-15`;
 const at = (time) => `${DAY}T${time}`;
@@ -22,15 +32,27 @@ const at = (time) => `${DAY}T${time}`;
 const priceOf = (result) => Number(result.estPrice);
 const roomIds = (results) => results.map((r) => r.spaceId);
 
-let room;
-let reservation;
+let room;         // a fresh space created for this run
+let reservation;  // the booking made during the run
+let clientA;      // registered client ID for simulated instance A
+let clientB;      // registered client ID for simulated instance B
 
 beforeAll(async () => {
+    // Two registered client instances; A is the default for every request.
+    clientA = (await registerClient("E2E Instance A")).clientId;
+    clientB = (await registerClient("E2E Instance B")).clientId;
+    setClientId(clientA);
+
+    // Bookers sign up through the client, as a new user would.
+    await registerBooker({ bookerId: BOOKER, name: "E2E Booker One" });
+    await registerBooker({ bookerId: OTHER_BOOKER, name: "E2E Booker Two" });
+
+    // Setup only: the client never creates spaces, so create a fresh room directly.
     const response = await fetch(`${BASE}/api/spaces`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Client-ID": clientA },
         body: JSON.stringify({
-            spaceName: `E2E Room ${Date.now()}`,
+            spaceName: `E2E Room ${RUN}`,
             capacity: 6,
             hourlyRate: 20.0,
             amenities: ["wifi", "projector"],
@@ -39,6 +61,91 @@ beforeAll(async () => {
     });
     expect(response.status).toBe(201);
     room = await response.json();
+});
+
+describe("Client registration", () => {
+    it("registers once on first start and reuses the issued ID", async () => {
+        localStorage.removeItem(CLIENT_ID_KEY);
+        const first = await ensureClientId();
+        expect(first).toMatch(UUID);
+        expect(getClientId()).toBe(first);
+        expect(await ensureClientId()).toBe(first); // no second registration
+        setClientId(clientA);                       // restore for later tests
+    });
+
+    it("does not send a client ID header before it has one", async () => {
+        localStorage.removeItem(CLIENT_ID_KEY);
+        const spy = vi.spyOn(globalThis, "fetch");
+        await registerClient("E2E No Header");
+        const [, options] = spy.mock.calls.at(-1);
+        expect(options.headers).not.toHaveProperty("X-Client-ID");
+        spy.mockRestore();
+        setClientId(clientA);
+    });
+
+    it("sends the registered client ID with every request", async () => {
+        const spy = vi.spyOn(globalThis, "fetch");
+        await getSpaces(PLACE_ID);
+        const [, options] = spy.mock.calls.at(-1);
+        expect(options.headers["X-Client-ID"]).toBe(clientA);
+        spy.mockRestore();
+    });
+
+    it("gives two instances with the same name different IDs", async () => {
+        const a = await registerClient("E2E Same Name");
+        const b = await registerClient("E2E Same Name");
+        expect(a.clientId).toMatch(UUID);
+        expect(a.clientId).not.toBe(b.clientId);
+    });
+
+    it("rejects a client with a blank name", async () => {
+        await expect(registerClient("   ")).rejects.toThrow();
+    });
+});
+
+describe("Booker sign-up (Register Booker) and sign-in (Save User)", () => {
+    it("finds a registered booker", async () => {
+        expect(await getBooker(BOOKER))
+            .toEqual({ bookerId: BOOKER, name: "E2E Booker One" });
+    });
+
+    it("refuses to register a booker ID that is already taken", async () => {
+        await expect(registerBooker({ bookerId: BOOKER, name: "Impostor" }))
+            .rejects.toThrow(`Booker already exists: ${BOOKER}`);
+        expect((await getBooker(BOOKER)).name).toBe("E2E Booker One");
+    });
+
+    it("rejects a booker ID with characters the service doesn't allow", async () => {
+        await expect(registerBooker({ bookerId: `bad id@${RUN}`, name: "Bad" }))
+            .rejects.toThrow();
+    });
+
+    it("rejects a booker with a blank name", async () => {
+        await expect(registerBooker({ bookerId: `e2e-noname-${RUN}`, name: " " }))
+            .rejects.toThrow();
+    });
+
+    it("reports an unknown booker on sign-in", async () => {
+        await expect(getBooker(UNKNOWN_BOOKER))
+            .rejects.toThrow(`Booker not found: ${UNKNOWN_BOOKER}`);
+    });
+
+    it("shows only the service's message, not the raw error response", async () => {
+        // The client shows error.message to the user, and App.jsx compares it
+        // with "Booker not found" to clear a stale saved Booker ID.
+        const error = await getBooker(UNKNOWN_BOOKER).catch((e) => e);
+        expect(error.message).toBe(`Booker not found: ${UNKNOWN_BOOKER}`);
+    });
+
+    it("won't book a room for a booker who never registered", async () => {
+        await expect(createReservation({
+            bookerId: UNKNOWN_BOOKER,
+            spaceId: room.spaceId,
+            startTime: at("13:00"),
+            endTime: at("14:00"),
+            groupSize: 2,
+        })).rejects.toThrow(/Booker not found/);
+    });
 });
 
 describe("Spaces page", () => {
@@ -178,7 +285,7 @@ describe("Booking, my reservations and cancelling", () => {
             startTime: at("11:00"),
             endTime: at("13:00"),
             groupSize: 2,
-        })).rejects.toThrow();
+        })).rejects.toThrow(/already reserved/);
     });
 
     it("shows the service's message when times are invalid", async () => {
@@ -191,10 +298,11 @@ describe("Booking, my reservations and cancelling", () => {
         })).rejects.toThrow(/endTime must be after startTime/);
     });
 
-    it("lists the new booking under My reservations", async () => {
+    it("lists only this run's booking under My reservations", async () => {
+        // The booker was registered this run, so this is their only booking.
         const mine = await getReservations(BOOKER);
         expect(mine.map((r) => r.reservationId))
-            .toContain(reservation.reservationId);
+            .toEqual([reservation.reservationId]);
     });
 
     it("does not show the booking under another booker's reservations", async () => {
@@ -211,6 +319,7 @@ describe("Booking, my reservations and cancelling", () => {
     it("cancels the booking and returns the refund", async () => {
         const result = await cancelReservation(reservation.reservationId, BOOKER);
         expect(result.status).toBe("CANCELLED");
+        // More than 24 hours ahead, so the place's refund percentage applies.
         expect(Number(result.refundAmount)).toBe(40 * REFUND_PERCENT / 100);
         expect(result.refundExplanation).toContain(`${REFUND_PERCENT}%`);
     });
@@ -229,27 +338,14 @@ describe("Booking, my reservations and cancelling", () => {
         });
         expect(roomIds(results)).toContain(room.spaceId);
     });
-});
 
-describe("Error handling and client identity", () => {
-    it("surfaces the service's detail message for a missing reservation", async () => {
+    it("surfaces the service's message for a missing reservation", async () => {
         await expect(cancelReservation(999999999, BOOKER))
             .rejects.toThrow("Reservation not found");
-    });
-
-    it("creates a client ID once and reuses it", () => {
-        localStorage.removeItem("room_booking_client_id");
-        const first = getClientId();
-        expect(first).toMatch(/^[0-9a-f-]{36}$/);
-        expect(getClientId()).toBe(first);
-        expect(localStorage.getItem("room_booking_client_id")).toBe(first);
     });
 });
 
 describe("Two client instances", () => {
-    const asInstance = (id) =>
-        localStorage.setItem("room_booking_client_id", id);
-
     it("only one of two simultaneous bookings for the same slot succeeds", async () => {
         const slot = {
             spaceId: room.spaceId,
@@ -257,12 +353,14 @@ describe("Two client instances", () => {
             endTime: at("17:00"),
             groupSize: 2,
         };
-        asInstance("e2e-instance-A");
+        // Each request picks up whichever client ID is stored when it starts.
+        setClientId(clientA);
         const first = createReservation({ ...slot, bookerId: BOOKER });
-        asInstance("e2e-instance-B");
+        setClientId(clientB);
         const second = createReservation({ ...slot, bookerId: OTHER_BOOKER });
 
         const results = await Promise.allSettled([first, second]);
+        setClientId(clientA);
         const succeeded = results.filter((r) => r.status === "fulfilled");
         expect(succeeded).toHaveLength(1);
     });
