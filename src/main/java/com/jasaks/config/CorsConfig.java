@@ -5,18 +5,27 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-@Configuration
-public class CorsConfig {
+/**
+ * CORS settings that let the browser client app call the API.
+ */
+@Configuration(proxyBeanMethods = false)
+public final class CorsConfig {
 
+    /**
+     * Allows the client app's origin to call the /api endpoints with the
+     * methods and headers it uses.
+     *
+     * @return a configurer that registers the CORS mappings
+     */
     @Bean
     public WebMvcConfigurer corsConfigurer() {
         return new WebMvcConfigurer() {
 
             @Override
-            public void addCorsMappings(CorsRegistry registry) {
+            public void addCorsMappings(final CorsRegistry registry) {
                 registry.addMapping("/api/**")
                         .allowedOrigins(
-                            "http://localhost:5173"
+                            "http://localhost:3000"
                         )
                         .allowedMethods(
                             "GET",
