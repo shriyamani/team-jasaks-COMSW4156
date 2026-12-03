@@ -1,11 +1,8 @@
 package com.jasaks.integration.internal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
+import com.jasaks.dto.BookerRequest;
+import com.jasaks.dto.ClientRequest;
+import com.jasaks.dto.ClientResponse;
 import com.jasaks.dto.ReservationRequest;
 import com.jasaks.dto.ReservationResponse;
 import com.jasaks.dto.ReservationUpdateRequest;
@@ -16,17 +13,22 @@ import com.jasaks.dto.SpaceResponse;
 import com.jasaks.dto.SpaceSearchRequest;
 import com.jasaks.dto.SpaceSearchResponse;
 import com.jasaks.model.Booker;
+import com.jasaks.model.Client;
 import com.jasaks.model.Place;
 import com.jasaks.model.Reservation;
 import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Space;
 import com.jasaks.repository.BookerRepository;
+import com.jasaks.repository.ClientRepository;
 import com.jasaks.repository.PlaceRepository;
 import com.jasaks.repository.ReservationRepository;
 import com.jasaks.repository.SpaceRepository;
+import com.jasaks.service.BookerService;
+import com.jasaks.service.ClientService;
 import com.jasaks.service.ReportService;
 import com.jasaks.service.ReservationService;
 import com.jasaks.service.SpaceService;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -42,6 +44,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Internal integration: each service + the real repositories it calls, as
@@ -324,6 +328,91 @@ class ServiceRepositoryIntegrationTest {
                     .filter(m -> m.spaceId().equals(space.getSpaceId()))
                     .findFirst()
                     .orElseThrow();
+        }
+    }
+
+    /**
+     * BookerService + BookerRepository.
+     *
+     * <p>Booker is a {@code Persistable}: a new Booker is always inserted,
+     * never merged into an existing row. These tests check that the service
+     * and the real repository agree on that, so a taken id is refused and
+     * the stored booker is left alone.
+     */
+    @Nested
+    class BookerServiceWithRepositories {
+
+        @Autowired
+        private BookerService service;
+        @Autowired
+        private EntityManager entityManager;
+
+        @Test
+        void aRegisteredBookerIsSavedAndReadBackFromTheDatabase() {
+            service.registerBooker(new BookerRequest("lee", "Lee Chen"));
+            entityManager.clear();
+
+            assertEquals("Lee Chen",
+                    bookers.findById("lee").orElseThrow().getName());
+            assertEquals("Lee Chen", service.getBooker("lee").name());
+        }
+
+        @Test
+        void aTakenIdIsRefusedAndTheSavedBookerIsUnchanged() {
+            bookers.saveAndFlush(new Booker("lee", "Lee Chen"));
+            entityManager.clear();
+
+            ResponseStatusException e = assertThrows(
+                    ResponseStatusException.class,
+                    () -> service.registerBooker(
+                            new BookerRequest("lee", "Someone Else")));
+
+            assertEquals(HttpStatus.CONFLICT, e.getStatusCode());
+            assertEquals("Lee Chen",
+                    bookers.findById("lee").orElseThrow().getName());
+        }
+    }
+
+    /**
+     * ClientService + ClientRepository.
+     *
+     * <p>The service makes up the clientId and the entity sets createdAt.
+     * These tests check that both reach the database.
+     */
+    @Nested
+    class ClientServiceWithRepositories {
+
+        @Autowired
+        private ClientService service;
+        @Autowired
+        private ClientRepository clients;
+        @Autowired
+        private EntityManager entityManager;
+
+        @Test
+        void aRegisteredClientIsSavedWithItsGeneratedIdAndTime() {
+            ClientResponse registered =
+                    service.registerClient(new ClientRequest("Mobile App"));
+            entityManager.flush();
+            entityManager.clear();
+
+            Client saved =
+                    clients.findById(registered.clientId()).orElseThrow();
+            assertEquals("Mobile App", saved.getName());
+            assertNotNull(saved.getCreatedAt());
+        }
+
+        @Test
+        void eachRegistrationGetsItsOwnRow() {
+            long before = clients.count();
+
+            String first = service.registerClient(
+                    new ClientRequest("Web App")).clientId();
+            String second = service.registerClient(
+                    new ClientRequest("Web App")).clientId();
+
+            assertNotEquals(first, second);
+            assertEquals(before + 2, clients.count());
         }
     }
 }
