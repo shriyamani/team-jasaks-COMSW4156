@@ -11,6 +11,7 @@ import com.jasaks.repository.SpaceRepository;
 import com.jasaks.support.PostgresContainerConfig;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
@@ -269,8 +270,10 @@ class PostgresRepositoryTest {
 
             Client loaded = clients.findById("c-1").orElseThrow();
             assertEquals("Mobile App", loaded.getName());
-            assertEquals(saved.getCreatedAt().truncatedTo(ChronoUnit.MICROS),
-                    loaded.getCreatedAt().truncatedTo(ChronoUnit.MICROS));
+            long nanosApart = Math.abs(Duration.between(
+                    saved.getCreatedAt(), loaded.getCreatedAt()).toNanos());
+            assertTrue(nanosApart <= 500,
+                    "createdAt moved by " + nanosApart + " ns");
         }
     }
 }
