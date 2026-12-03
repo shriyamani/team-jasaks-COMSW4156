@@ -170,13 +170,24 @@ class ReservationClassTest {
     }
 
     @Test
-    void settersStillWorkAfterCancellation() {
+    void settersAreRefusedAfterCancellation() {
         Reservation booking = newBooking();
         booking.cancel(new BigDecimal("40.00"));
+        LocalDateTime start = booking.getStartTime();
 
-        booking.setPrice(new BigDecimal("10.00"));
+        assertThrows(IllegalStateException.class,
+                () -> booking.setPrice(new BigDecimal("10.00")));
+        assertThrows(IllegalStateException.class,
+                () -> booking.setStartTime(start.plusHours(1)));
+        assertThrows(IllegalStateException.class,
+                () -> booking.setEndTime(start.plusHours(3)));
+        assertThrows(IllegalStateException.class,
+                () -> booking.setGroupSize(1));
+        assertThrows(IllegalStateException.class,
+                () -> booking.setSpace(booking.getSpace()));
 
-        assertEquals(new BigDecimal("10.00"), booking.getPrice());
+        assertEquals(new BigDecimal("40.00"), booking.getPrice());
+        assertEquals(start, booking.getStartTime());
         assertEquals(new BigDecimal("40.00"), booking.getRefundAmount());
     }
 }
