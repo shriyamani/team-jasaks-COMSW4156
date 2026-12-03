@@ -23,6 +23,7 @@ public class Place {
     private Long placeId;
 
     /** Name of the place. */
+    @Column(nullable = false, unique = true)
     private String placeName;
 
     /**
