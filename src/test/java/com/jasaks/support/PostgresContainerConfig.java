@@ -25,6 +25,6 @@ public class PostgresContainerConfig {
     @Bean
     @ServiceConnection
     PostgreSQLContainer postgres() {
-        return new PostgreSQLContainer("postgres:16-alpine");
+        return new PostgreSQLContainer("postgres:17");
     }
 }
