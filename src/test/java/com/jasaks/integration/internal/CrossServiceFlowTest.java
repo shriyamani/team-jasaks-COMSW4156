@@ -1,23 +1,13 @@
 package com.jasaks.integration.internal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import com.jasaks.dto.ReservationRequest;
-import com.jasaks.dto.ReservationResponse;
-import com.jasaks.dto.ReservationUpdateRequest;
-import com.jasaks.dto.SpaceMetrics;
-import com.jasaks.dto.SpaceReportResponse;
-import com.jasaks.dto.SpaceRequest;
-import com.jasaks.dto.SpaceResponse;
-import com.jasaks.dto.SpaceSearchRequest;
-import com.jasaks.dto.SpaceSearchResponse;
+import com.jasaks.dto.*;
 import com.jasaks.model.Booker;
 import com.jasaks.model.Place;
 import com.jasaks.model.Space;
 import com.jasaks.repository.BookerRepository;
 import com.jasaks.repository.PlaceRepository;
 import com.jasaks.repository.SpaceRepository;
+import com.jasaks.service.BookerService;
 import com.jasaks.service.ReportService;
 import com.jasaks.service.ReservationService;
 import com.jasaks.service.SpaceService;
@@ -35,7 +25,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Internal integration: pairs of services that share data through
@@ -207,6 +201,60 @@ class CrossServiceFlowTest {
                     place.getPlaceId(), room.getSpaceId(), DAY,
                     DAY.plusDays(1));
             return report.spaces().get(0);
+        }
+    }
+
+    /**
+     * Integration test for BookerService and ReservationService.
+     *
+     * BookerService writes bookers; ReservationService looks them up
+     * before every booking. These tests register through one service and
+     * book through the other.
+     */
+    @Nested
+    class RegisterThenBook {
+
+        @Autowired
+        private BookerService bookerService;
+        @Autowired
+        private SpaceRepository spaces;
+
+        private Space room;
+
+        @BeforeEach
+        void setUp() {
+            room = spaces.save(new Space(savePlace(LocalTime.of(20, 0)),
+                    "Room A", 6, new BigDecimal("20.00"), new HashSet<>()));
+        }
+
+        @Test
+        void anUnregisteredBookerCanBookOnceRegistered() {
+            ReservationRequest request = new ReservationRequest("janice",
+                    room.getSpaceId(), DAY.withHour(10), DAY.withHour(12), 2);
+
+            ResponseStatusException e = assertThrows(
+                    ResponseStatusException.class,
+                    () -> reservationService.createReservation(request));
+            assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
+
+            bookerService.registerBooker(new BookerRequest("janice", "Janice Wong"));
+
+            ReservationResponse booked =
+                    reservationService.createReservation(request);
+            assertEquals("janice", booked.bookerId());
+        }
+
+        @Test
+        void eachRegisteredBookerSeesOnlyTheirOwnReservations() {
+            bookerService.registerBooker(new BookerRequest("janice", "Janice Wong"));
+            bookerService.registerBooker(new BookerRequest("annie", "Annie Wang"));
+            reservationService.createReservation(new ReservationRequest("annie",
+                    room.getSpaceId(), DAY.withHour(10), DAY.withHour(12), 2));
+
+            assertEquals(1, reservationService.listUserReservations(
+                    "janice", null, null, null, null).size());
+            assertEquals(0, reservationService.listUserReservations(
+                    "annie", null, null, null, null).size());
         }
     }
 }
