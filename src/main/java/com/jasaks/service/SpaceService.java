@@ -38,9 +38,6 @@ public class SpaceService {
     /** Repository for reservation lookups. */
     private final ReservationRepository reservationRepository;
 
-    /** Longest window a search can cover. */
-    private static final Duration MAX_SEARCH_HOURS = Duration.ofHours(24);
-
     /**
      * Creates a service backed by the given repositories.
      *
@@ -185,7 +182,7 @@ public class SpaceService {
         final Duration length = Duration.between(
                 request.startTime(), request.endTime());
 
-        if (length.compareTo(MAX_SEARCH_HOURS) > 0) {
+        if (length > MAX_SEARCH_HOURS) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
                     "startTime and endTime duration must be less than"
