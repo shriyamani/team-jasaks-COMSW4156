@@ -32,4 +32,7 @@ build/
 ### VS Code ###
 .vscode/
 
+### Automated Test Report ###
+reports/e2e-html/
+
 .DS_Store

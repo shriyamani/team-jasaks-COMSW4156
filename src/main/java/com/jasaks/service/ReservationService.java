@@ -403,6 +403,9 @@ public class ReservationService {
     private void requireNoOverlap(final Space space,
             final LocalDateTime start, final LocalDateTime end,
             final Long excludeId) {
+        // Lock this space's row until the transaction ends, so two bookings for the
+        // same space are checked one after the other instead of at the same time.
+        spaceRepository.findByIdForUpdate(space.getSpaceId());
         final boolean clash = excludeId == null
                 ? reservationRepository.hasOverlap(
                         space.getSpaceId(), start, end)
