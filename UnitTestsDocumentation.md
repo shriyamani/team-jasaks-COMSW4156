@@ -26,12 +26,6 @@ Run the complete test suite:
 ./mvnw -B clean test
 ```
 
-The GitHub Actions workflow is maintained on the `github-actions` branch
-at `.github/workflows/ci.yml`, not on this branch. Once that workflow is on
-`main`, every push runs `./mvnw -B clean test`, which executes all three
-service unit-test classes together with the controller/context tests. This
-branch contains only the unit tests, their documentation, and the README
-reference to them.
 
 ## Test organization
 
