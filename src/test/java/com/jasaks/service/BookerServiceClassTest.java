@@ -81,10 +81,10 @@ class BookerServiceClassTest {
     @Test
     void idsAreCaseSensitive() {
         service.registerBooker(new BookerRequest("janice", "Janice Wong"));
-        service.registerBooker(new BookerRequest("janice", "Another Janice"));
+        service.registerBooker(new BookerRequest("Janice", "Another Janice"));
 
         assertEquals("Janice Wong", service.getBooker("janice").name());
-        assertEquals("Another Janice", service.getBooker("janice").name());
+        assertEquals("Another Janice", service.getBooker("Janice").name());
     }
 
     /*
