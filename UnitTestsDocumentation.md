@@ -14,6 +14,9 @@ tests that target it.
 | `ReportServiceTest` | `ReportService` |
 | `SpaceServiceTest` | `SpaceService` |
 
+
+The entire collection of unit tests runs automatically during CI. 
+
 Run only the unit tests locally:
 
 ```bash
