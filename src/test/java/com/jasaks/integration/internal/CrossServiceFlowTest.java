@@ -248,7 +248,7 @@ class CrossServiceFlowTest {
         void eachRegisteredBookerSeesOnlyTheirOwnReservations() {
             bookerService.registerBooker(new BookerRequest("janice", "Janice Wong"));
             bookerService.registerBooker(new BookerRequest("annie", "Annie Wang"));
-            reservationService.createReservation(new ReservationRequest("annie",
+            reservationService.createReservation(new ReservationRequest("janice",
                     room.getSpaceId(), DAY.withHour(10), DAY.withHour(12), 2));
 
             assertEquals(1, reservationService.listUserReservations(
