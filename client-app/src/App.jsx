@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import {
   getSpaces,
@@ -12,6 +12,7 @@ import {
 } from "./services/reservationService";
 
 import { getClientId } from "./services/clientIdentity";
+import { registerBooker, getBooker } from "./services/bookerService";
 
 import "./App.css";
 
@@ -38,7 +39,22 @@ export default function App() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const [bookerName, setBookerName] = useState("");
   const clientId = getClientId();
+
+  // On load, forget a saved Booker ID that the service no longer recognizes.
+  useEffect(() => {
+    const saved = localStorage.getItem("booker_id");
+    if (!saved) {
+      return;
+    }
+    getBooker(saved).catch((err) => {
+      if (err.message.startsWith("Booker not found")) {
+        localStorage.removeItem("booker_id");
+        setUserId("");
+      }
+    });
+  }, []);
 
   // Handle API operations and display errors.
   async function performAction(action) {
@@ -55,18 +71,32 @@ export default function App() {
     }
   }
 
-  // Save the current Booker ID.
+  // Save the Booker ID after checking that the booker is registered.
   function saveUser() {
-    if (!userId.trim()) {
-      setError("Please enter a Booker ID.");
-      return;
-    }
+    performAction(async () => {
+      const id = userId.trim();
+      if (!id) {
+        throw new Error("Please enter a Booker ID.");
+      }
+      await getBooker(id);   // fails with "Booker not found: <id>" if unknown
+      localStorage.setItem("booker_id", id);
+      setUserId(id);
+      setMessage("User ID saved successfully.");
+    });
+  }
 
-    localStorage.setItem("booker_id", userId.trim());
-    setUserId(userId.trim());
-
-    setMessage("User ID saved successfully.");
-    setError("");
+  // Register a new booker with the service.
+  function handleRegisterBooker() {
+    performAction(async () => {
+      const id = userId.trim();
+      if (!id || !bookerName.trim()) {
+        throw new Error("Please enter a Booker ID and a name.");
+      }
+      await registerBooker({ bookerId: id, name: bookerName.trim() });
+      localStorage.setItem("booker_id", id);
+      setUserId(id);
+      setMessage(`Booker ${id} registered successfully.`);
+    });
   }
 
   // Load all spaces.
@@ -281,7 +311,7 @@ export default function App() {
 
         <div className="client-info">
           <span>Client connected</span>
-          <small>Client ID: {clientId.slice(0, 8)}...</small>
+          <small>Client ID: {clientId ? `${clientId.slice(0, 8)}...` : "not registered"}</small>
         </div>
       </header>
 
@@ -311,6 +341,11 @@ export default function App() {
       <main className="content">
 
         <section className="user-section">
+          <p>
+            New here? Enter a Booker ID and your name, then click Register Booker.
+            Already registered? Enter your Booker ID and click Save User.
+          </p>
+
           <label>Booker ID</label>
 
           <input
@@ -322,6 +357,17 @@ export default function App() {
           <button onClick={saveUser}>
             Save User
           </button>
+
+          <input
+              value={bookerName}
+              onChange={(e) => setBookerName(e.target.value)}
+              placeholder="Your name (new bookers only)"
+          />
+
+          <button onClick={handleRegisterBooker}>
+            Register Booker
+          </button>
+
         </section>
 
         {message && (
