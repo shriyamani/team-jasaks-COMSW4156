@@ -13,6 +13,8 @@ tests that target it.
 | `ReservationServiceTest` | `ReservationService` |
 | `ReportServiceTest` | `ReportService` |
 | `SpaceServiceTest` | `SpaceService` |
+| `BookerServiceTest` | `BookerService` |
+| `ClientServiceTest` | `ClientService` |
 
 
 The entire collection of unit tests runs automatically during CI. 
@@ -41,6 +43,8 @@ public service method or closely related set of methods:
 | `ReservationServiceTest` | `ListOperations`, `CancelOperations`, `CreateOperations`, `ModifyOperations` |
 | `ReportServiceTest` | `Validation`, `SingleSpaceMetrics`, `AllSpaces` |
 | `SpaceServiceTest` | `ReadOperations`, `CreateOperations`, `UpdateOperations`, `DeleteOperations`, `SearchOperations`, `PlaceLookupOperations` |
+| `BookerServiceTest` | `LookupOperations`, `RegisterOperations` |
+| `ClientServiceTest` | `RegisterOperations`, `IdentifierGeneration` |
 
 Repositories are declared once as Mockito test doubles and injected into
 the service with `@InjectMocks`. `@BeforeEach` rebuilds all entity fixtures
@@ -189,3 +193,47 @@ ordering constraints.
 | Overlap flag | `false` includes space | `true` excludes space | N/A | `testSearchExcludesOverlappingSpace`, `testSearchCalculatesFourHourPrice` |
 | Price | Positive hourly rate × duration | N/A | 4 h → `80.00`; 5 min → `1.67` (HALF_UP) | `testSearchCalculatesFourHourPrice`, `testSearchRoundsFiveMinutePrice` |
 | Space list | One matching space; empty list | N/A | Empty place list returns no results | `testSearchAcceptsTwentyFourHourBoundary`, `testSearchIncludesSpaceWithRequiredAmenity` |
+
+## BookerService partitions
+
+### `getBooker(bookerId)`
+
+| Input | Valid partitions | Invalid partitions | Boundary cases | Tests |
+|---|---|---|---|---|
+| `bookerId` | Existing ID | Missing ID; blank ID (treated as an unknown lookup, not rejected by the service) | Matching is case-sensitive: `JSW2219` does not find `jsw2219` | `testGetBookerReturnsMappedResponse`, `testGetBookerMissingThrowsNotFound`, `testGetBookerBlankIdIsUnknownLookup`, `testGetBookerIsCaseSensitive` |
+| Side effects | Read-only lookup | N/A | Only `findById` is called; nothing is written | `testGetBookerDoesNotWrite` |
+| Response | `bookerId` and `name` mapped from the entity | 404 reason names the requested ID | N/A | `testGetBookerReturnsMappedResponse`, `testGetBookerMissingThrowsNotFound` |
+
+### `registerBooker(BookerRequest)`
+
+| Input | Valid partitions | Invalid partitions | Boundary cases | Tests |
+|---|---|---|---|---|
+| Request object | Non-null | `null` causes NPE before any repository call | N/A | `testRegisterValidBooker`, `testRegisterWithNullRequestThrows` |
+| `bookerId` uniqueness | ID not yet registered | ID already exists gives 409 and nothing is saved | Existence is checked before the insert | `testRegisterValidBooker`, `testRegisterDuplicateIdThrowsConflict`, `testRegisterChecksExistenceBeforeSaving` |
+| `bookerId` case | Passed to the repository unchanged | N/A | IDs that differ only by case are distinct | `testRegisterDoesNotNormalizeIdCase` |
+| `bookerId` / `name` length | Up to 64 / 100 characters | Over-length, blank, or pattern-breaking values are rejected by `@Valid` at the controller, not by the service | 64-char ID and 100-char name accepted; 65-char ID and blank name pass through the service | `testRegisterAtMaximumLengthBoundaries`, `testRegisterLeavesBeanValidationToController` |
+| Saved entity | New `Booker` built from the request | N/A | `isNew()` is `true` so JPA inserts instead of merging | `testRegisterValidBooker` |
+| Repository save | Succeeds | `DataIntegrityViolationException` (concurrent insert) gives 409 with the cause kept; any other data-access failure propagates | Only integrity violations are mapped to 409 | `testRegisterConcurrentInsertThrowsConflict`, `testRegisterOtherDataAccessFailurePropagates` |
+| Response | Mapped from the entity the repository returns | N/A | Stored values win over request values | `testRegisterMapsSavedEntity` |
+
+> Bean-validation partitions for `BookerRequest` fields (`@NotBlank`,
+> `@Size`, `@Pattern`) are enforced by `@Valid` in `BookerController` and
+> covered by `BookerControllerTests`. The service tests record that the
+> service does not recheck them.
+
+## ClientService partitions
+
+### `registerClient(ClientRequest)`
+
+| Input | Valid partitions | Invalid partitions | Boundary cases | Tests |
+|---|---|---|---|---|
+| Request object | Non-null | `null` causes NPE before any repository call | N/A | `testRegisterValidClient`, `testRegisterWithNullRequestThrows` |
+| `name` | Non-blank, up to 100 characters | Blank or over-length values are rejected by `@Valid` at the controller, not by the service | 100-char name accepted; 101-char and blank names pass through the service | `testRegisterValidClient`, `testRegisterAtMaximumNameLength`, `testRegisterLeavesBeanValidationToController` |
+| `name` uniqueness | Same name may be registered more than once | N/A | Duplicate names create separate clients with different IDs | `testDuplicateNameCreatesSeparateClients` |
+| Generated `clientId` | Canonical version-4 UUID | N/A | Every call generates a new ID | `testGeneratedIdIsRandomUuid`, `testTwoRegistrationsGetDifferentIds` |
+| `createdAt` | Set at the time of the call | N/A | Falls between timestamps taken before and after the call | `testRegisterSetsCreatedAtToNow` |
+| Repository save | Succeeds | Data-access failure propagates unchanged | N/A | `testRegisterValidClient`, `testRegisterRepositoryFailurePropagates` |
+| Response | Mapped from the entity the repository returns | N/A | Stored values win over generated values | `testRegisterMapsSavedEntity` |
+
+> Bean-validation partitions for `ClientRequest.name` are enforced by
+> `@Valid` in `ClientController` and covered by `ClientControllerTests`.
