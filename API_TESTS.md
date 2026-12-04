@@ -2,7 +2,7 @@
 
 This is the documentation for the API tests and the equivalence partitions they cover, organized by each file.
 
-The new tests are grouped by resource: all of `/api/spaces` in one file and all of `/api/reservations` in another, with one `@Nested` class per endpoint. Nested classes share ApiTestBase's fixture and one Spring context. Three files stay on their own: `ReportApiTest` is a different resource, and `ConcurrentBookingApiTest` and `PersistenceAcrossRestartTest` can't run inside a rolled-back transaction (the first needs real commits from two threads, the second restarts the app).
+The new tests are grouped by resource: all of `/api/spaces` in one file and all of `/api/reservations` in another, with one `@Nested` class per endpoint. Nested classes share ApiTestBase's fixture and one Spring context.
 
 In the tables below, `SpaceApiTest.SpaceCrud.methodName` means the method in nested class `SpaceCrud` of `SpaceApiTest.java`; in surefire reports it shows as `SpaceApiTest$SpaceCrud`.
 
@@ -10,7 +10,7 @@ In the tables below, `SpaceApiTest.SpaceCrud.methodName` means the method in nes
 
 **V** = valid partition, **I** = invalid partition, **B** = boundary value. "Expected" is the HTTP status. Boundaries are tested at, just below and just above the edge wherever the input is ordered. The test setup uses a place open 08:00 to 20:00 in `America/New_York`, with refundHours 24 and refundPercent 50. It has a space with capacity 6 at 20.00 an hour. Dates are in 2030 unless the partition needs a past date.
 
-### E1 `GET /api/spaces` (class: `SpaceControllerTests` and `SpaceApiTests`)
+### E1 `GET /api/spaces` (class: `SpaceControllerTests` and `SpaceApiTest`)
 
 | Input   | Partition                                | Type | Expected (Status code, behavior) | Test                                                                  |
 |---------|------------------------------------------|------|----------------------------------|-----------------------------------------------------------------------|
@@ -19,7 +19,7 @@ In the tables below, `SpaceApiTest.SpaceCrud.methodName` means the method in nes
 | placeId | a place with no spaces, or no such place | V    | 200, `[]` (empty list)           | `SpaceApiTest.SpaceCrud.ListSpaces.listIsEmptyForAPlaceWithoutSpaces` |
 | placeId | not a number (`abc`)                     | I    | 400                              | `SpaceApiTest.SpaceCrud.ListSpaces.rejectsANonNumericPlaceId`         |
 
-### E2 `GET /api/spaces/{spaceId}` (class: `SpaceControllerTests` and `SpaceApiTests`)
+### E2 `GET /api/spaces/{spaceId}` (class: `SpaceControllerTests` and `SpaceApiTest`)
 
 | Input   | Partition     | Type | Expected (Status code, behavior) | Test                                                        |
 |---------|---------------|------|----------------------------------|-------------------------------------------------------------|
@@ -34,7 +34,7 @@ In the tables below, `SpaceApiTest.SpaceCrud.methodName` means the method in nes
 | whole body   | every field valid       | V    | 201 with the new id              | `SpaceControllerTests.createSpaceReturnsCreatedSpace`             |
 | spaceName    | blank `""` or missing   | I    | 400                              | `SpaceApiTest.SpaceCrud.CreateSpace.rejectsEachInvalidField`      |
 | capacity     | 1                       | V, B | 201                              | `SpaceApiTest.SpaceCrud.CreateSpace.acceptsTheSmallestValues`     |
-| capacity     | 0                       | I, B | 400                              | `SpaceApiTest.SpaceCrud.CreateSpacerejectsEachInvalidField`       |
+| capacity     | 0                       | I, B | 400                              | `SpaceApiTest.SpaceCrud.CreateSpace.rejectsEachInvalidField`      |
 | capacity     | -1                      | I    | 400                              | `SpaceApiTest.SpaceCrud.CreateSpace.rejectsEachInvalidField`      |
 | capacity     | missing (defaults to 0) | I    | 400                              | `SpaceApiTest.SpaceCrud.CreateSpace.rejectsEachInvalidField`      |
 | hourlyRate   | 0.00                    | V, B | 201                              | `SpaceApiTest.SpaceCrud.CreateSpace.acceptsTheSmallestValues`     |
@@ -49,7 +49,7 @@ In the tables below, `SpaceApiTest.SpaceCrud.methodName` means the method in nes
 | body         | empty                   | I    | 400                              | `SpaceApiTest.SpaceCrud.CreateSpace.rejectsAnEmptyBody`           |
 | Content-Type | not JSON (`text/plain`) | I    | 415                              | `SpaceApiTest.SpaceCrud.CreateSpace.rejectsNonJson`               |
 
-### E4 `PUT /api/spaces/{spaceId}` (class: `SpaceControllerTests` and `SpaceApiTests`)
+### E4 `PUT /api/spaces/{spaceId}` (class: `SpaceControllerTests` and `SpaceApiTest`)
 
 | Input          | Partition                  | Type | Expected (Status code, behavior)                 | Test                                                                   |
 |----------------|----------------------------|------|--------------------------------------------------|------------------------------------------------------------------------|
@@ -60,17 +60,16 @@ In the tables below, `SpaceApiTest.SpaceCrud.methodName` means the method in nes
 | amenities      | omitted                    | V    | 200, amenities cleared (PUT replaces everything) | `SpaceApiTest.SpaceCrud.UpdateSpace.updateWithoutAmenitiesClearsThem`  |
 | body           | invalid field              | I    | 400                                              | `SpaceApiTest.SpaceCrud.UpdateSpac.updateRejectsEachInvalidField`      |
 
-### E5 `DELETE /api/spaces/{spaceId}` (class: `SpaceControllerTests` and `SpaceApiTests`)
+### E5 `DELETE /api/spaces/{spaceId}` (class: `SpaceControllerTests` and `SpaceApiTest`)
 
 | Input   | Partition                       | Type                 | Expected (Status code, behavior) | Test                                                                                    |
 |---------|---------------------------------|----------------------|----------------------------------|-----------------------------------------------------------------------------------------|
 | spaceId | exists, no reservations         | V                    | 204, then GET gives 404          | `SpaceControllerTests.deleteSpaceRemovesIt`                                             |
 | spaceId | has an active reservation       | I                    | 409                              | `SpaceControllerTests.deleteSpaceWithReservationsReturnsConflict`                       |
-| spaceId | has only cancelled reservations | I (current behavior) | 409                              | `SpaceApiTest.SpaceCrud.DeleteSpace.deleteWithOnlyCancelledReservationsReturnsConflict` |
 | spaceId | doesn't exist                   | I                    | 404                              | `SpaceApiTest.SpaceCrud.DeleteSpace.deleteUnknownSpaceReturnsNotFound`                  |
 | spaceId | deleted a moment ago            | I                    | 404                              | `SpaceApiTest.SpaceCrud.DeleteSpace.deletingTwiceReturnsNotFound`                       |
 
-### E6 `GET /api/spaces/search` (class: `SpaceControllerTests` and `SpaceApiTests`)
+### E6 `GET /api/spaces/search` (class: `SpaceControllerTests` and `SpaceApiTest`)
 
 Search's 24-hour limit can only be reached at a place open all day, so the duration rows use a second place open 00:00 to 23:59.
 
@@ -104,7 +103,7 @@ Search's 24-hour limit can only be reached at a place open all day, so the durat
 | existing bookings                          | overlapping, touching (ends at startTime), or cancelled                                   | V    | overlapping left out; touching and cancelled included | `SpaceApiTest.SpaceSearch.leavesOutOnlyActuallyBookedSpaces`                   |
 | estPrice                                   | a window needing rounding (20 min at 10.00)                                               | V    | 3.33, same as booking                                 | `SpaceApiTest.SpaceSearch.estimatesTheSamePriceAsBooking`                      |
 
-### E7 `GET /api/reservations` (class: `ReservationControllerTests` and `ReservationApiTests`)
+### E7 `GET /api/reservations` (class: `ReservationControllerTests` and `ReservationApiTest`)
 
 | Input                     | Partition                    | Type | Expected (Status code, behavior)    | Test                                                                          |
 |---------------------------|------------------------------|------|-------------------------------------|-------------------------------------------------------------------------------|
@@ -181,21 +180,21 @@ Search's 24-hour limit can only be reached at a place open all day, so the durat
 
 ### E10 `POST /api/reservations/{id}/cancel` (class: `ReservationControllerTests` and `ReservationApiTest.CancelReservation`)
 
-| Input            | Partition                              | Type | Expected (Status code, behavior)      | Test                                                                                                                  |
-|------------------|----------------------------------------|------|---------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
-| all              | owner, CONFIRMED, more than 24 h ahead | V    | 200, 50% refund                       | `ReservationControllerTests.cancelsAReservationAndReturnsTheRefund`                                                   |
-| id               | doesn't exist                          | I    | 404                                   | `ReservationApiTest.CancelReservation.rejectsAnUnknownReservation`                                                    |
-| id               | not a number                           | I    | 400                                   | `ReservationApiTest.CancelReservation.rejectsANonNumericId`                                                           |
-| bookerId         | missing                                | I    | 400                                   | `ReservationApiTest.CancelReservation.rejectsAMissingBookerId`                                                        |
-| bookerId         | another booker                         | I    | 403                                   | `ReservationApiTest.CancelReservation.rejectsCancellationByAnotherBooker`                                             |
-| status           | already CANCELLED                      | I    | 409                                   | `ReservationControllerTests.rejectsCancellationOfAnAlreadyCancelledReservation`                                       |
-| status           | COMPLETED                              | I    | 409                                   | `ReservationApiTest.CancelReservation.rejectsACompletedReservation`                                                   |
-| start vs now     | already started                        | I    | 409                                   | `ReservationControllerTests.rejectsCancellationOfAReservationThatAlreadyStarted`                                      |
-| time until start | exactly 24 h (refundHours)             | V, B | 200, refund given                     | `ReservationApiTest.CancelReservation.refundsJustOutsideTheCutoff` (2 minutes past; exactly 24 h needs a fixed clock) |
-| time until start | 23 h 59 min                            | V, B | 200, refund 0                         | `ReservationApiTest.CancelReservation.noRefundJustInsideTheCutoff` (2 minutes inside)                                 |
-| refundPercent    | 0                                      | V, B | 200, refund 0.00                      | `ReservationApiTest.CancelReservation.refundsNothingAtZeroPercent`                                                    |
-| refundPercent    | 100                                    | V, B | 200, full price                       | `ReservationApiTest.CancelReservation.refundsEverythingAtOneHundredPercent`                                           |
-| after cancelling | GET the user's list                    | V    | status CANCELLED, slot bookable again | `ReservationApiTest.CancelReservation.aCancelledBookingFreesItsSlot`                                                  |
+| Input            | Partition                              | Type | Expected (Status code, behavior)      | Test                                                                                                              |
+|------------------|----------------------------------------|------|---------------------------------------|-------------------------------------------------------------------------------------------------------------------|
+| all              | owner, CONFIRMED, more than 24 h ahead | V    | 200, 50% refund                       | `ReservationControllerTests.cancelsAReservationAndReturnsTheRefund`                                               |
+| id               | doesn't exist                          | I    | 404                                   | `ReservationApiTest.CancelReservation.rejectsAnUnknownReservation`                                                |
+| id               | not a number                           | I    | 400                                   | `ReservationApiTest.CancelReservation.rejectsANonNumericId`                                                       |
+| bookerId         | missing                                | I    | 400                                   | `ReservationApiTest.CancelReservation.rejectsAMissingBookerId`                                                    |
+| bookerId         | another booker                         | I    | 403                                   | `ReservationApiTest.CancelReservation.rejectsCancellationByAnotherBooker`                                         |
+| status           | already CANCELLED                      | I    | 409                                   | `ReservationControllerTests.rejectsCancellationOfAnAlreadyCancelledReservation`                                   |
+| status           | COMPLETED                              | I    | 409                                   | `ReservationApiTest.CancelReservation.rejectsACompletedReservation`                                               |
+| start vs now     | already started                        | I    | 409                                   | `ReservationControllerTests.rejectsCancellationOfAReservationThatAlreadyStarted`                                  |
+| time until start | exactly 24 h (refundHours)             | V, B | 200, refund given                     | `ReservationApiTest.CancelReservation.refundsOutsideTheCutoff` (2 minutes past; exactly 24 h needs a fixed clock) |
+| time until start | 23 h 59 min                            | V, B | 200, refund 0                         | `ReservationApiTest.CancelReservation.noRefundInsideTheCutoff` (2 minutes inside)                                 |
+| refundPercent    | 0                                      | V, B | 200, refund 0.00                      | `ReservationApiTest.CancelReservation.refundsNothingAtZeroPercent`                                                |
+| refundPercent    | 100                                    | V, B | 200, full price                       | `ReservationApiTest.CancelReservation.refundsEverythingAtOneHundredPercent`                                       |
+| after cancelling | GET the user's list                    | V    | status CANCELLED, slot bookable again | `ReservationApiTest.CancelReservation.aCancelledBookingFreesItsSlot`                                              |
 
 ### E11 `GET /api/reports/spaces` (class: `ReportControllerTests` and `ReportApiTest.CancelReservation`)
 
@@ -271,19 +270,17 @@ name: required, 1 to 100 characters. The server generates clientId (a UUID) and 
 
 **Multiple clients** means several users (bookers) using the API at once or one after another, each seeing the right data. **Persistent data** means what one request saves is there for the next request, and survives the service restarting.
 
-| Test | Aspect | What it shows | Status |
-| --- | --- | --- | --- |
-| `ReservationControllerTests.listsOnlyReservationsBelongingToTheRequestedUser` | Multiple clients | Two bookers' reservations are kept apart | Exists |
-| `ReservationApiTest.ModifyReservation.rejectsAModificationByAnotherBooker` | Multiple clients | One booker can't change another's reservation | Exists |
-| `ReservationApiTest.CreateReservation.rejectsAnOverlappingReservation` | Multiple clients + persistence | A slot saved by one request blocks the next | Exists |
-| `ReservationApiTest.BookingLifecycle.searchBookModifyCancelSearchAgain` | Persistence | Through HTTP only: search finds a space, booking it removes it from search, modifying moves it, cancelling brings it back | Written |
-| `ReservationApiTest.BookingLifecycle.secondClientSeesFirstClientsBooking` | Multiple clients | Booker A books; booker B's identical request gets 409; B's list stays empty; A's list shows it | Written |
-| `ConcurrentBookingApiTest.onlyOneOfTwoSimultaneousRequestsSucceeds` | Multiple clients at once | Two HTTP requests for one slot at the same moment: exactly one 201. The service-level `DoubleBookingTest` already shows this fails today | Written; fails until the race is fixed (`known-bug`) |
-| `BookerApiTest.RegisterBooker.rejectsATakenBookerIdAndKeepsTheOriginal` | Multiple clients | One client can't take, or overwrite, a bookerId another client registered | Written |
-| `BookerApiTest.RegisterBooker.aRegisteredBookerCanBookASpace` | Persistence | A booker registered by one request can book in the next | Written |
-| `ClientApiTest.twoClientsWithTheSameNameGetDifferentIds` | Multiple clients | Each client app gets its own id, even with the same name | Written |
-| `PersistenceAcrossRestartTest.dataSurvivesARestart` | Persistence | Create a space and a booking through the API on Postgres (Testcontainers), stop the app, start it again on the same database, and GET them back | Written |
+| Test                                                                          | Aspect                         | What it shows                                                                                                                                   | Status                                               |
+|-------------------------------------------------------------------------------|--------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------|
+| `ReservationControllerTests.listsOnlyReservationsBelongingToTheRequestedUser` | Multiple clients               | Two bookers' reservations are kept apart                                                                                                        | Exists                                               |
+| `ReservationApiTest.ModifyReservation.rejectsAModificationByAnotherBooker`    | Multiple clients               | One booker can't change another's reservation                                                                                                   | Exists                                               |
+| `ReservationApiTest.CreateReservation.rejectsAnOverlappingReservation`        | Multiple clients + persistence | A slot saved by one request blocks the next                                                                                                     | Exists                                               |
+| `ReservationApiTest.BookingLifecycle.searchBookModifyCancelSearchAgain`       | Persistence                    | Through HTTP only: search finds a space, booking it removes it from search, modifying moves it, cancelling brings it back                       | Written                                              |
+| `ReservationApiTest.BookingLifecycle.secondClientSeesFirstClientsBooking`     | Multiple clients               | Booker A books; booker B's identical request gets 409; B's list stays empty; A's list shows it                                                  | Written                                              |
+| `BookerApiTest.RegisterBooker.rejectsATakenBookerIdAndKeepsTheOriginal`       | Multiple clients               | One client can't take, or overwrite, a bookerId another client registered                                                                       | Written                                              |
+| `BookerApiTest.RegisterBooker.aRegisteredBookerCanBookASpace`                 | Persistence                    | A booker registered by one request can book in the next                                                                                         | Written                                              |
+| `ClientApiTest.twoClientsWithTheSameNameGetDifferentIds`                      | Multiple clients               | Each client app gets its own id, even with the same name                                                                                        | Written                                              |
 
 ## Running in CI
 
-All API tests run on H2 except `ConcurrentBookingApiTest` and `PersistenceAcrossRestartTest`, which need Docker for Postgres. GitHub's Ubuntu runners have Docker, so nothing extra is needed there.
+All API tests run on H2. 
