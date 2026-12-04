@@ -169,7 +169,7 @@ public class SpaceService {
         if (length.compareTo(MAX_SEARCH_DURATION) > 0) {
             throw new ResponseStatusException(
                     HttpStatus.UNPROCESSABLE_CONTENT,
-                    "startTime and endTime duration must at most"
+                    "startTime and endTime duration must be at most"
                             + " 24 hours");
             }
 
