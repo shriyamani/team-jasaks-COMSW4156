@@ -40,7 +40,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * API tests for every /api/reservations endpoint, plus a multi-request lifecycle.
  *
  * One nested class per endpoint:
- *  - ListReservations: GET /api/reservations</
+ *  - ListReservations: GET /api/reservations
  *  - CreateReservation and CreateReservationBoundaries:
  *       POST /api/reservations
  *  - ModifyReservation and ModifyReservationBoundaries:

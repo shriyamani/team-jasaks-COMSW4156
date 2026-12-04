@@ -58,7 +58,7 @@ In the tables below, `SpaceApiTest.SpaceCrud.methodName` means the method in nes
 | placeId        | a different existing place | V    | 200, space moved                                 | `SpaceApiTest.SpaceCrud.UpdateSpace.updateMovesTheSpaceToAnotherPlace` |
 | placeId        | doesn't exist              | I    | 404                                              | `SpaceApiTest.SpaceCrud.UpdateSpace.updateRejectsAnUnknownPlace`       |
 | amenities      | omitted                    | V    | 200, amenities cleared (PUT replaces everything) | `SpaceApiTest.SpaceCrud.UpdateSpace.updateWithoutAmenitiesClearsThem`  |
-| body           | invalid field              | I    | 400                                              | `SpaceApiTest.SpaceCrud.UpdateSpac.updateRejectsEachInvalidField`      |
+| body           | invalid field              | I    | 400                                              | `SpaceApiTest.SpaceCrud.UpdateSpace.updateRejectsEachInvalidField`     |
 
 ### E5 `DELETE /api/spaces/{spaceId}` (class: `SpaceControllerTests` and `SpaceApiTest`)
 
@@ -133,11 +133,11 @@ Search's 24-hour limit can only be reached at a place open all day, so the durat
 | spaceId             | missing                                     | I    | 400                              | `ReservationApiTest.CreateReservationBoundaries.rejectsEachInvalidField`                                                                                  |
 | spaceId             | doesn't exist                               | I    | 404                              | `ReservationApiTest.CreateReservation.rejectsAnUnknownSpace`                                                                                              |
 | startTime / endTime | missing                                     | I    | 400                              | `ReservationApiTest.CreateReservationBoundaries.rejectsEachInvalidField`                                                                                  |
-| end vs start        | end after start                             | V    | 201                              | `ReservatioinApiTest.CreateReservation.createsAConfirmedReservationWithAPrice`                                                                            |
+| end vs start        | end after start                             | V    | 201                              | `ReservationApiTest.CreateReservation.createsAConfirmedReservationWithAPrice`                                                                             |
 | end vs start        | end equal to start                          | I, B | 400                              | `ReservationApiTest.CreateReservationBoundaries.rejectsEndEqualToStart`                                                                                   |
-| end vs start        | end before start                            | I    | 400                              | `ReservatioinApiTest.CreateReservation.rejectsEndBeforeStart`                                                                                             |
+| end vs start        | end before start                            | I    | 400                              | `ReservationApiTest.CreateReservation.rejectsEndBeforeStart`                                                                                             |
 | start vs now        | future                                      | V    | 201                              | `ReservationApiTest.CreateReservation.createsAConfirmedReservationWithAPrice`                                                                             |
-| start vs now        | past                                        | I    | 422                              | `ReservationApiTest.CreateReservaation.rejectsAWindowInThePast`                                                                                           |
+| start vs now        | past                                        | I    | 422                              | `ReservationApiTest.CreateReservation.rejectsAWindowInThePast`                                                                                           |
 | groupSize           | 1                                           | V, B | 201                              | `ReservationApiTest.CreateReservationBoundaries.acceptsAGroupOfOne`                                                                                       |
 | groupSize           | 0                                           | I, B | 400                              | `ReservationApiTest.CreateReservationBoundaries.rejectsEachInvalidField`                                                                                  |
 | groupSize           | -1                                          | I    | 400                              | `ReservationApiTest.CreateReservationBoundaries.rejectsEachInvalidField`                                                                                  |
@@ -164,7 +164,7 @@ Search's 24-hour limit can only be reached at a place open all day, so the durat
 | new window    | inside its own old window             | V    | 200 (no self-conflict)           | `ReservationApiTest.ModifyReservation.shrinkingItsOwnWindowDoesNotConflictWithItself`                         |
 | reservationId | doesn't exist                         | I    | 404                              | `ReservationApiTest.ModifyReservation.rejectsAnUnknownReservation`                                            |
 | bookerId      | another booker                        | I    | 403                              | `ReservationApiTest.ModifyReservation.rejectsAModificationByAnotherBooker`                                    |
-| bookerId      | blank or missing                      | I    | 400                              | `ReservationApiTest.ModifyReservation.ReservationApiTest.ModifyReservationBoundaries.rejectsAMissingBookerId` |
+| bookerId      | blank or missing                      | I    | 400                              | `ReservationApiTest.ModifyReservationBoundaries.rejectsAMissingBookerId`                                      |
 | bookerId      | doesn't exist                         | I    | 404                              | `ReservationApiTest.ModifyReservationBoundaries.rejectsAnUnknownBooker`                                       |
 | status        | CANCELLED                             | I    | 409                              | `ReservationApiTest.ModifyReservation.rejectsACancelledReservation`                                           |
 | current start | already started                       | I    | 409                              | `ReservationApiTest.ModifyReservation.rejectsAReservationThatHasAlreadyStarted`                               |
@@ -196,7 +196,7 @@ Search's 24-hour limit can only be reached at a place open all day, so the durat
 | refundPercent    | 100                                    | V, B | 200, full price                       | `ReservationApiTest.CancelReservation.refundsEverythingAtOneHundredPercent`                                       |
 | after cancelling | GET the user's list                    | V    | status CANCELLED, slot bookable again | `ReservationApiTest.CancelReservation.aCancelledBookingFreesItsSlot`                                              |
 
-### E11 `GET /api/reports/spaces` (class: `ReportControllerTests` and `ReportApiTest.CancelReservation`)
+### E11 `GET /api/reports/spaces` (class: `ReportControllerTests` and `ReportApiTest`)
 
 | Input                       | Partition                            | Type | Expected (Status code behavior) | Test                                                                   |
 |-----------------------------|--------------------------------------|------|---------------------------------|------------------------------------------------------------------------|

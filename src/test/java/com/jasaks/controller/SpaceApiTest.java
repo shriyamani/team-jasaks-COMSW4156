@@ -22,7 +22,6 @@ import java.time.LocalTime;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -153,8 +152,7 @@ class SpaceApiTest extends ApiTestBase {
              *  invalid boundary partition for hourlyRate < 0,
              *  invalid partition for hourlyRate is missing,
              *  invalid partition for placeId is missing,
-             *  invalid partition for placeId is non-numeric value,
-             *  invalid partition for placeId does not exist.
+             *  invalid partition for placeId is non-numeric value.
              */
             @ParameterizedTest(name = "{0}")
             @MethodSource("com.jasaks.controller.SpaceApiTest$SpaceCrud#invalidBodies")
