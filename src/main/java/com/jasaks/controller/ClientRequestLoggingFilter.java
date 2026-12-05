@@ -55,13 +55,15 @@ public class ClientRequestLoggingFilter extends OncePerRequestFilter {
         try {
             chain.doFilter(request, response);
         } finally {
-            final String header = request.getHeader(CLIENT_HEADER);
-            // Strip line breaks so a client can't forge extra log lines.
-            final String clientId = header == null
-                    ? "none"
-                    : header.replaceAll("[\\r\\n]", "_");
-            LOG.info("client={} {} {} -> {}", clientId, request.getMethod(),
-                    request.getRequestURI(), response.getStatus());
+            if (LOG.isInfoEnabled()) {
+                final String header = request.getHeader(CLIENT_HEADER);
+                final String clientId = header == null
+                        ? "none"
+                        : header.replaceAll("[\\r\\n]", "_");
+                LOG.info("client={} {} {} -> {}", clientId,
+                        request.getMethod(), request.getRequestURI(),
+                        response.getStatus());
+            }
         }
     }
 }
