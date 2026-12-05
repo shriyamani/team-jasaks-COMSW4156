@@ -150,6 +150,7 @@ public class SpaceService {
      * @param request the object representing the search request parameters
      * @return the available spaces with their estimated prices
      */
+    @Transactional(readOnly = true)
     public List<SpaceSearchResponse> findAvailableSpaces(
             final SpaceSearchRequest request) {
 
