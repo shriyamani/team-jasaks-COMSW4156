@@ -10,6 +10,7 @@ import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Place;
 import com.jasaks.model.Space;
 import com.jasaks.repository.BookerRepository;
+import com.jasaks.repository.ClientRepository;
 import com.jasaks.repository.ReservationRepository;
 import com.jasaks.repository.SpaceRepository;
 
@@ -52,20 +53,26 @@ public class ReservationService {
     /** Repository for space lookups. */
     private final SpaceRepository spaceRepository;
 
+    /** Repository for checking that a client instance is registered. */
+    private final ClientRepository clientRepository;
+
     /**
      * Constructs a new ReservationService with the specified repositories.
      *
      * @param reservationRepository the reservation repository
      * @param bookerRepository the booker repository
      * @param spaceRepository the space repository
+     * @param clientRepository the client repository
      */
     public ReservationService(
             final ReservationRepository reservationRepository,
             final BookerRepository bookerRepository,
-            final SpaceRepository spaceRepository) {
+            final SpaceRepository spaceRepository,
+            final ClientRepository clientRepository) {
         this.reservationRepository = reservationRepository;
         this.bookerRepository = bookerRepository;
         this.spaceRepository = spaceRepository;
+        this.clientRepository = clientRepository;
     }
 
     /**
@@ -214,12 +221,15 @@ public class ReservationService {
      * 
      * @param reservationId the ID of the reservation to cancel
      * @param bookerId the ID of the user trying to cancel the reservation
+     * @param clientId the requesting client instance's ID
      * @return the cancellation response
      */
     @Transactional
     public CancellationResponse cancelReservation(
             final Long reservationId,
-            final String bookerId) {
+            final String bookerId,
+            final String clientId) {
+        requireRegisteredClient(clientId);
 
         Reservation reservation = reservationRepository
             .findById(reservationId)
@@ -269,11 +279,13 @@ public class ReservationService {
      * operating hours and overlaps.
      *
      * @param request the reservation to create
+     * @param clientId the requesting client instance's ID
      * @return the confirmed reservation, including its price
      */
     @Transactional
     public ReservationResponse createReservation(
-            final ReservationRequest request) {
+            final ReservationRequest request, final String clientId) {
+        requireRegisteredClient(clientId);
         final LocalDateTime start = request.startTime();
         final LocalDateTime end = request.endTime();
 
@@ -290,6 +302,7 @@ public class ReservationService {
         final Reservation reservation = new Reservation(
                 booker, space, start, end, request.groupSize(),
                 priceFor(space, start, end));
+        reservation.setCreatedByClientId(clientId);
 
         return ReservationResponse.from(
                 reservationRepository.save(reservation));
@@ -301,11 +314,13 @@ public class ReservationService {
      *
      * @param reservationId the reservation to modify
      * @param request the fields to change
+     * @param clientId the requesting client instance's ID
      * @return the updated reservation, including its new price
      */
     @Transactional
     public ReservationResponse modifyReservation(final Long reservationId,
-            final ReservationUpdateRequest request) {
+            final ReservationUpdateRequest request, final String clientId) {
+        requireRegisteredClient(clientId);
         final Reservation reservation = findReservation(reservationId);
         findBooker(request.bookerId());
 
@@ -362,6 +377,18 @@ public class ReservationService {
                         "Reservation not found: " + reservationId));
     }
 
+    /**
+     * Rejects requests from client instances that have not registered.
+     *
+     * @param clientId the X-Client-ID header value
+     */
+    private void requireRegisteredClient(final String clientId) {
+        if (!clientRepository.existsById(clientId)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Unknown client: " + clientId);
+        }
+    }
+
     private void requireOrderedWindow(final LocalDateTime start,
             final LocalDateTime end) {
         if (!end.isAfter(start)) {
@@ -403,9 +430,7 @@ public class ReservationService {
     private void requireNoOverlap(final Space space,
             final LocalDateTime start, final LocalDateTime end,
             final Long excludeId) {
-        // Lock this space's row until the transaction ends, so two bookings for the
-        // same space are checked one after the other instead of at the same time.
-        spaceRepository.findByIdForUpdate(space.getSpaceId());
+        spaceRepository.lockById(space.getSpaceId());
         final boolean clash = excludeId == null
                 ? reservationRepository.hasOverlap(
                         space.getSpaceId(), start, end)

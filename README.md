@@ -80,7 +80,8 @@ Entities live in `src/main/java/com/jasaks/model/`. Each one maps to a database 
 | `Place` | `places` | `placeId`, `placeName`, `timeZone`, `openTime`, `closeTime`, `refundHours`, `refundPercent` | A building or venue. Holds the operating hours and cancellation policy shared by all its spaces. |
 | `Space` | `spaces` | `spaceId`, `place`, `spaceName`, `capacity`, `hourlyRate`, `amenities` | A bookable room inside a Place. Amenities are stored in a separate `space_amenities` table. |
 | `Booker` | `bookers` | `bookerId`, `name` | Who a reservation is for. The `bookerId` is supplied by the client program, not generated. |
-| `Reservation` | `reservations` | `reservationId`, `booker`, `space`, `startTime`, `endTime`, `groupSize`, `price`, `status`, `createdAt` | Links a Booker to a Space for a time window. |
+| `Client` | `clients` | `clientId`, `name` | A registered client program instance. The service generates `clientId` when the instance registers. |
+| `Reservation` | `reservations` | `reservationId`, `booker`, `space`, `startTime`, `endTime`, `groupSize`, `price`, `status`, `createdAt`, `createdByClientId` | Links a Booker to a Space for a time window, and records which client instance created it. |
 
 **Relationships:** a Place has many Spaces; a Space has many Reservations; a Booker has many Reservations. These are `@ManyToOne` links, stored as the foreign keys `place_id`, `space_id` and `booker_id`.
 
@@ -109,6 +110,22 @@ Repositories live in `src/main/java/com/jasaks/repository/`. Each one extends Sp
 
 **Overlap rule:** two time ranges overlap when each one starts before the other ends (`existing.start < new.end AND existing.end > new.start`). Back-to-back bookings, such as 10:00–12:00 followed by 12:00–13:00, do **not** overlap.
 
+## How Client Instances Are Told Apart
+
+Many client instances can use the service at the same time (for example, two browsers running the client app, or the client app and Postman). The service tells them apart like this:
+
+1. **Registration.** When a client instance starts for the first time, it calls `POST /api/clients` with a display name, e.g. `{"name": "Web client"}`. The service generates a unique `clientId` (a UUID), stores it in the `clients` table, and returns it with `201 Created`. The client keeps that ID (the web client stores it in the browser's local storage) and reuses it on every later run.
+2. **The `X-Client-ID` header.** The client sends its `clientId` in an `X-Client-ID` header on every request.
+3. **Request logging.** A servlet filter (`ClientRequestLoggingFilter`) writes one log line for every `/api/` request, with the client ID, method, path and response status, e.g. `client=8f3c… POST /api/reservations -> 201`. Requests without the header are logged as `client=none`. This lets us see which instance did what, and spot requests from instances that never registered.
+4. **Recorded on reservations.** When a reservation is created, the service stores the caller's client ID in `createdByClientId`, and returns it in every `ReservationResponse`.
+5. **Enforced on reservation changes.** Create, modify and cancel reservation require the header:
+    - missing header → `400 Bad Request`
+    - an ID that was never registered → `401 Unauthorized` with `"detail": "Unknown client: <id>"`
+
+   Read-only endpoints (spaces, search, list reservations, report) and the booker endpoints do not require the header, but it is still logged when present.
+
+**Client instances vs. bookers.** A client instance is a running copy of a client program. A booker is a person who makes reservations through it. One instance can serve many bookers, and one booker can use several instances, so the two IDs are tracked separately: `bookerId` says *whose* reservation it is, `createdByClientId` says *which program instance* made it.
+
 ## Endpoints
 
 The service runs on `http://localhost:8080` by default. All request and response bodies are JSON.
@@ -119,6 +136,7 @@ The service runs on `http://localhost:8080` by default. All request and response
   ```json
   { "type": "about:blank", "title": "Not Found", "status": 404, "detail": "Space not found: 99", "instance": "/api/spaces/99" }
   ```
+- **Client ID:** create, modify and cancel reservation require an `X-Client-ID` header holding a registered client ID (see [How Client Instances Are Told Apart](#how-client-instances-are-told-apart)). Missing → `400`, unregistered → `401`.
 - **400 Bad Request** is also returned automatically by Spring for any endpoint when a path or query parameter has the wrong type (e.g. `/api/spaces/abc`), a required query parameter is missing, the JSON body is malformed, or a body field fails its validation annotation.
 
 | # | Method | Path | Purpose |
@@ -269,9 +287,10 @@ GET /api/reservations?userId=B123&startDate=2026-12-01T00:00&endDate=2026-12-31T
 
 **Endpoint:** `POST /api/reservations/{id}/cancel`
 
-**Example query:** `POST /api/reservations/42/cancel?bookerId=B123`
+**Example query:** `POST /api/reservations/42/cancel?bookerId=B123` with header `X-Client-ID: <your client id>`
 
 - **Input:**
+    - `X-Client-ID`: the registered client instance's ID (String, request header, required)
     - `id`: the reservation ID (Long, path parameter)
     - `bookerId`: the ID of the booker who wants to cancel the reservation (String, query parameter)
 - **Output:** On success, it returns a `CancellationResponse` containing:
@@ -286,6 +305,8 @@ GET /api/reservations?userId=B123&startDate=2026-12-01T00:00&endDate=2026-12-31T
     - Saves the updated reservation to the database.
 - **Status codes:**
     - `200 OK`: Reservation was cancelled successfully.
+    - `400 Bad Request`: The `X-Client-ID` header is missing.
+    - `401 Unauthorized`: The `X-Client-ID` header is not a registered client ID.
     - `403 Forbidden`: `bookerId` of the reservation doesn't match the ID of the user trying to cancel the reservation.
     - `404 Not Found`: Reservation doesn't exist.
     - `409 Conflict`: Reservation has already been cancelled, isn't confirmed, or has already started.
@@ -348,17 +369,18 @@ GET /api/reports/spaces?placeId=1&startDate=2026-12-01T00:00&endDate=2026-12-08T
 
 **Endpoint:** `POST /api/reservations`
 
-- **Input:** JSON request body
+- **Input:** `X-Client-ID` request header (the registered client instance's ID, required), plus a JSON request body
     - `bookerId`: the booker making the reservation (String, required)
     - `spaceId`: the space to reserve (Long, required)
     - `startTime`: start of the reservation (String in `YYYY-MM-DDTHH:mm` format, required)
     - `endTime`: end of the reservation (String in `YYYY-MM-DDTHH:mm` format, required)
     - `groupSize`: number of people attending (Integer, required, must be positive)
-- **Output:** JSON `ReservationResponse` object, including the confirmation ID (`reservationId`), status (`CONFIRMED`) and computed price. Also returns `bookerId`, `spaceId`, `spaceName`, `createdAt`, `startTime`, `endTime` and `groupSize`.
-- **Side effects:** Inserts a new reservation row with status `CONFIRMED` and `refundAmount` 0.
+- **Output:** JSON `ReservationResponse` object, including the confirmation ID (`reservationId`), status (`CONFIRMED`) and computed price. Also returns `bookerId`, `spaceId`, `spaceName`, `createdAt`, `startTime`, `endTime`, `groupSize` and `createdByClientId` (the client instance that created it; `null` for reservations made before this was recorded).
+- **Side effects:** Inserts a new reservation row with status `CONFIRMED`, `refundAmount` 0 and `createdByClientId` set to the caller's client ID.
 - **Status codes:**
     - `201 Created`: Reservation confirmed; the response body carries the confirmation ID and price.
-    - `400 Bad Request`: A required field is missing or unparseable; `groupSize` is not positive; `endTime` is not after `startTime`; or `groupSize` exceeds the space's capacity.
+    - `400 Bad Request`: A required field is missing or unparseable; `groupSize` is not positive; `endTime` is not after `startTime`; `groupSize` exceeds the space's capacity; or the `X-Client-ID` header is missing.
+    - `401 Unauthorized`: The `X-Client-ID` header is not a registered client ID.
     - `404 Not Found`: `bookerId` does not exist, or `spaceId` does not exist.
     - `409 Conflict`: Another non-cancelled reservation on that space overlaps the requested period.
     - `422 Unprocessable Content`: `startTime` is in the past, or the window falls outside the place's operating hours or spans more than one calendar day.
@@ -369,7 +391,7 @@ GET /api/reports/spaces?placeId=1&startDate=2026-12-01T00:00&endDate=2026-12-08T
 
 **Endpoint:** `PATCH /api/reservations/{reservationId}`
 
-- **Input:** `reservationId` in the path (Long), plus a JSON request body
+- **Input:** `reservationId` in the path (Long), the `X-Client-ID` request header (the registered client instance's ID, required), plus a JSON request body
     - `bookerId`: the booker who owns the reservation (String, required)
     - `spaceId`: new space (Long, optional)
     - `startTime`: new start time (String in `YYYY-MM-DDTHH:mm` format, optional)
@@ -379,7 +401,8 @@ GET /api/reports/spaces?placeId=1&startDate=2026-12-01T00:00&endDate=2026-12-08T
 - **Side effects:** Updates the reservation's space, time window, group size and price in place. Status is unchanged.
 - **Status codes:**
     - `200 OK`: Reservation updated; the response body carries the new price.
-    - `400 Bad Request`: `bookerId` is missing; `groupSize` is not positive; the resulting `endTime` is not after `startTime`; or the resulting `groupSize` exceeds the space's capacity.
+    - `400 Bad Request`: `bookerId` is missing; `groupSize` is not positive; the resulting `endTime` is not after `startTime`; the resulting `groupSize` exceeds the space's capacity; or the `X-Client-ID` header is missing.
+    - `401 Unauthorized`: The `X-Client-ID` header is not a registered client ID.
     - `403 Forbidden`: The given `bookerId` is not the booker who holds the reservation.
     - `404 Not Found`: `reservationId` does not exist, `bookerId` does not exist, or an explicitly provided `spaceId` does not exist.
     - `409 Conflict`: The reservation has been cancelled, or has already started, or the new window overlaps another non-cancelled reservation on that space.
@@ -389,11 +412,12 @@ GET /api/reports/spaces?placeId=1&startDate=2026-12-01T00:00&endDate=2026-12-08T
 
 1. **Places and Bookers must exist first.** The API has no endpoints for creating places or bookers in this iteration, so add them straight into the database before calling anything else (see [Seeding test data](#seeding-test-data)).
 2. **Create a space before using it.** Search, Create Reservation and the report all need a space to exist. `POST /api/spaces` must come before any reservation on that space.
-3. **Create a reservation before modifying or cancelling it.** `PATCH /api/reservations/{id}` and `POST /api/reservations/{id}/cancel` need the `reservationId` returned by `POST /api/reservations`.
-4. **Never modify a reservation after cancelling it.** A cancelled reservation cannot be modified or cancelled again (`409 Conflict`). Create a new reservation instead.
-5. **Never modify or cancel a reservation after it has started.** Both return `409 Conflict` once the start time has passed in the place's time zone.
-6. **A space cannot be deleted once it has any reservation**, even a cancelled one (`409 Conflict`). Delete a space only before anything has been booked in it.
-7. Read-only endpoints (List Spaces, Get Space, Search, List Reservations, Report) can be called in any order and any number of times.
+3. **Register a client before changing reservations.** Call `POST /api/clients` once per client instance and send the returned `clientId` as `X-Client-ID` on create, modify and cancel.
+4. **Create a reservation before modifying or cancelling it.** `PATCH /api/reservations/{id}` and `POST /api/reservations/{id}/cancel` need the `reservationId` returned by `POST /api/reservations`.
+5. **Never modify a reservation after cancelling it.** A cancelled reservation cannot be modified or cancelled again (`409 Conflict`). Create a new reservation instead.
+6. **Never modify or cancel a reservation after it has started.** Both return `409 Conflict` once the start time has passed in the place's time zone.
+7. **A space cannot be deleted once it has any reservation**, even a cancelled one (`409 Conflict`). Delete a space only before anything has been booked in it.
+8. Read-only endpoints (List Spaces, Get Space, Search, List Reservations, Report) can be called in any order and any number of times.
 
 ### Seeding test data
 
@@ -412,6 +436,13 @@ These assume the seed data above (place `1`, "Butler Library", open 08:00–22:0
 
 ### Valid scenario 1: Register a space, find it, book it, change it, cancel it
 
+0. **Register this client instance** and keep its ID for the reservation calls.
+   ```bash
+   CLIENT_ID=$(curl -s -X POST localhost:8080/api/clients -H "Content-Type: application/json" \
+     -d '{"name":"curl"}' | sed -E 's/.*"clientId":"([^"]+)".*/\1/')
+   echo $CLIENT_ID
+   ```
+   → `201 Created` with a generated `"clientId"`.
 1. **Create a space.**
    ```bash
    curl -X POST localhost:8080/api/spaces -H "Content-Type: application/json" \
@@ -425,20 +456,20 @@ These assume the seed data above (place `1`, "Butler Library", open 08:00–22:0
    → `200 OK`, Room A with `"estPrice": 51.00`.
 3. **Book it.**
    ```bash
-   curl -X POST localhost:8080/api/reservations -H "Content-Type: application/json" \
+   curl -X POST localhost:8080/api/reservations -H "X-Client-ID: $CLIENT_ID" -H "Content-Type: application/json" \
      -d '{"bookerId":"B123","spaceId":1,"startTime":"2026-12-01T10:00","endTime":"2026-12-01T12:00","groupSize":4}'
    ```
-   → `201 Created`, `"reservationId": 1`, `"status": "CONFIRMED"`, `"price": 51.00`.
+   → `201 Created`, `"reservationId": 1`, `"status": "CONFIRMED"`, `"price": 51.00`, `"createdByClientId"` equal to `$CLIENT_ID`.
 4. **Extend it by an hour.**
    ```bash
-   curl -X PATCH localhost:8080/api/reservations/1 -H "Content-Type: application/json" \
+   curl -X PATCH localhost:8080/api/reservations/1 -H "X-Client-ID: $CLIENT_ID" -H "Content-Type: application/json" \
      -d '{"bookerId":"B123","endTime":"2026-12-01T13:00"}'
    ```
    → `200 OK`, `"price": 76.50`.
 5. **Search the same window again.** Room A is no longer returned, because it is booked.
 6. **Cancel it** more than 24 hours ahead.
    ```bash
-   curl -X POST "localhost:8080/api/reservations/1/cancel?bookerId=B123"
+   curl -X POST "localhost:8080/api/reservations/1/cancel?bookerId=B123" -H "X-Client-ID: $CLIENT_ID"
    ```
    → `200 OK`, `"status": "CANCELLED"`, `"refundAmount": 61.20` (80% of 76.50).
 
@@ -469,6 +500,8 @@ These assume the seed data above (place `1`, "Butler Library", open 08:00–22:0
 | Cancel someone else's booking | `POST /api/reservations/1/cancel?bookerId=B456` on B123's reservation | `403 Forbidden` | Only the booker who holds a reservation can cancel or modify it. |
 | Cancel twice | Cancel reservation 1, then cancel it again | `409 Conflict` | Only `CONFIRMED` reservations can be cancelled. |
 | Modify a cancelled booking | `PATCH /api/reservations/1` after cancelling it | `409 Conflict` | Cancelled reservations are final. |
+| Book without identifying the client | `POST /api/reservations` with no `X-Client-ID` header | `400 Bad Request` | Reservation changes must say which client instance sent them. |
+| Book from an unregistered client | `X-Client-ID: not-registered` | `401 Unauthorized` | The client ID must come from `POST /api/clients`. |
 | Book for an unknown booker | `"bookerId": "NOBODY"` | `404 Not Found` | The booker must already exist. |
 | Delete a space that has bookings | `DELETE /api/spaces/1` after any reservation on it | `409 Conflict` | Deleting it would orphan reservation history used by reports. |
 | Create a free-for-negative space | `"hourlyRate": -5` or `"capacity": 0` | `400 Bad Request` | Bean Validation rejects the body. |
@@ -612,11 +645,15 @@ All of these come from `spring-boot-starter-test` in `pom.xml`. Tests run agains
 
 | Test class | What it covers |
 |---|---|
-| `src/test/java/com/jasaks/service/ReservationServiceTest.java` | Reservation service logic (list, cancel, refunds) with mocked repositories |
+| `src/test/java/com/jasaks/service/ReservationServiceTest.java` | Reservation service logic (list, create, modify, cancel, refunds) with mocked repositories |
 | `src/test/java/com/jasaks/service/ReportServiceTest.java` | Report metric calculations and validation with mocked repositories |
+| `src/test/java/com/jasaks/service/SpaceServiceTest.java` | Space CRUD and search validation with mocked repositories |
 | `src/test/java/com/jasaks/controller/SpaceControllerTests.java` | Space CRUD and search endpoints |
 | `src/test/java/com/jasaks/controller/CreateReservationApiTest.java` | Create Reservation endpoint |
 | `src/test/java/com/jasaks/controller/ModifyReservationApiTest.java` | Modify Reservation endpoint |
+
+The equivalence partitions covered by these service unit tests are documented
+in [`UnitTestsDocumentation.md`](UnitTestsDocumentation.md).
 
 **Run all tests (push-button), from the root directory:**
 ```bash

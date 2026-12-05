@@ -9,7 +9,9 @@ import jakarta.persistence.Column;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.PositiveOrZero;
 
+import java.time.DateTimeException;
 import java.time.LocalTime;
+import java.time.ZoneId;
 
 /**
  * Place: a location (eg. a building) that contains bookable spaces.
@@ -23,6 +25,7 @@ public class Place {
     private Long placeId;
 
     /** Name of the place. */
+    @Column(nullable = false, unique = true)
     private String placeName;
 
     /**
@@ -72,7 +75,7 @@ public class Place {
                  final LocalTime openTime, final LocalTime closeTime,
                  final int refundHours, final int refundPercent) {
         this.placeName = placeName;
-        this.timeZone = timeZone;
+        this.timeZone = requireKnownTimeZone(timeZone);
         this.openTime = openTime;
         this.closeTime = closeTime;
         this.refundHours = refundHours;
@@ -152,6 +155,14 @@ public class Place {
     }
 
     /**
+     * Sets the time zone of the place.
+     *
+     * @param timeZone new name of the place
+     */
+    public void setTimeZone(final String timeZone) {
+        this.timeZone = requireKnownTimeZone(timeZone);
+    }
+    /**
      * Sets the opening time of the place.
      *
      * @param openTime new opening time
@@ -185,5 +196,26 @@ public class Place {
      */
     public void setRefundPercent(final int refundPercent) {
         this.refundPercent = refundPercent;
+    }
+
+    /**
+     * Checks that the JVM knows a time zone id, so a bad id fails when the
+     * place is created instead of later, inside a booking.
+     *
+     * @param timeZone the IANA time zone id, such as "America/New_York"
+     * @return the same time zone id
+     * @throws IllegalArgumentException if the id is null or unknown
+     */
+    private static String requireKnownTimeZone(final String timeZone) {
+        if (timeZone == null) {
+            throw new IllegalArgumentException("timeZone is required");
+        }
+        try {
+            ZoneId.of(timeZone);
+        } catch (DateTimeException e) {
+            throw new IllegalArgumentException(
+                    "Unknown time zone: " + timeZone, e);
+        }
+        return timeZone;
     }
 }
