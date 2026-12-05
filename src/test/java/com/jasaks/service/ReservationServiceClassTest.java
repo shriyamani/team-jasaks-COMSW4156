@@ -32,13 +32,16 @@ import com.jasaks.dto.ReservationRequest;
 import com.jasaks.dto.ReservationResponse;
 import com.jasaks.dto.ReservationUpdateRequest;
 import com.jasaks.model.Booker;
+import com.jasaks.model.Client;
 import com.jasaks.model.Place;
 import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Space;
 import com.jasaks.repository.BookerRepository;
+import com.jasaks.repository.ClientRepository;
 import com.jasaks.repository.ReservationRepository;
 import com.jasaks.repository.SpaceRepository;
 import com.jasaks.support.InMemoryRepositories.Bookers;
+import com.jasaks.support.InMemoryRepositories.Clients;
 import com.jasaks.support.InMemoryRepositories.Reservations;
 import com.jasaks.support.InMemoryRepositories.Spaces;
 
@@ -58,6 +61,9 @@ import com.jasaks.support.InMemoryRepositories.Spaces;
 class ReservationServiceClassTest {
 
     private static final LocalDate DAY = LocalDate.of(2030, 6, 3);
+
+    /** Registered client instance that every service call comes from. */
+    private static final String CLIENT_ID = "class-test-client";
 
     private World world;
 
@@ -89,7 +95,7 @@ class ReservationServiceClassTest {
         void booker1BooksRoomA() {
             ReservationResponse created = w.service.createReservation(
                     new ReservationRequest("booker1", w.roomA.getSpaceId(),
-                            at("10:00"), at("12:00"), 4));
+                            at("10:00"), at("12:00"), 4), CLIENT_ID);
 
             assertNotNull(created.reservationId());
             assertEquals(ReservationStatus.CONFIRMED, created.status());
@@ -114,7 +120,7 @@ class ReservationServiceClassTest {
                     ResponseStatusException.class,
                     () -> w.service.createReservation(
                             new ReservationRequest("booker2", w.roomA.getSpaceId(),
-                                    at("11:00"), at("13:00"), 2)));
+                                    at("11:00"), at("13:00"), 2), CLIENT_ID));
             assertEquals(HttpStatus.CONFLICT, e.getStatusCode());
         }
 
@@ -125,7 +131,7 @@ class ReservationServiceClassTest {
                     ResponseStatusException.class,
                     () -> w.service.modifyReservation(booker1Booking,
                             new ReservationUpdateRequest("booker2", null,
-                                    at("14:00"), at("15:00"), null)));
+                                    at("14:00"), at("15:00"), null), CLIENT_ID));
             assertEquals(HttpStatus.FORBIDDEN, e.getStatusCode());
         }
 
@@ -135,7 +141,7 @@ class ReservationServiceClassTest {
             ReservationResponse moved = w.service.modifyReservation(
                     booker1Booking,
                     new ReservationUpdateRequest("booker1", null,
-                            at("13:00"), at("15:30"), null));
+                            at("13:00"), at("15:30"), null), CLIENT_ID);
 
             assertEquals(new BigDecimal("50.00"), moved.price());
             assertEquals(4, moved.groupSize());
@@ -150,7 +156,7 @@ class ReservationServiceClassTest {
         void theOldSlotIsFreeForBooker2Now() {
             ReservationResponse booker2Booking = w.service.createReservation(
                     new ReservationRequest("booker2", w.roomA.getSpaceId(),
-                            at("10:00"), at("12:00"), 2));
+                            at("10:00"), at("12:00"), 2), CLIENT_ID);
 
             assertEquals(ReservationStatus.CONFIRMED, booker2Booking.status());
         }
@@ -159,7 +165,7 @@ class ReservationServiceClassTest {
         @Order(7)
         void booker1CancelsAndGetsHalfTheNewPriceBack() {
             CancellationResponse cancelled =
-                    w.service.cancelReservation(booker1Booking, "booker1");
+                    w.service.cancelReservation(booker1Booking, "booker1", CLIENT_ID);
 
             assertEquals(ReservationStatus.CANCELLED, cancelled.status());
             assertEquals(new BigDecimal("25.00"), cancelled.refundAmount());
@@ -175,12 +181,12 @@ class ReservationServiceClassTest {
                     ResponseStatusException.class,
                     () -> w.service.modifyReservation(booker1Booking,
                             new ReservationUpdateRequest("booker1", null,
-                                    null, null, 3)));
+                                    null, null, 3), CLIENT_ID));
             assertEquals(HttpStatus.CONFLICT, modify.getStatusCode());
 
             ResponseStatusException cancel = assertThrows(
                     ResponseStatusException.class,
-                    () -> w.service.cancelReservation(booker1Booking, "booker1"));
+                    () -> w.service.cancelReservation(booker1Booking, "booker1", CLIENT_ID));
             assertEquals(HttpStatus.CONFLICT, cancel.getStatusCode());
         }
 
@@ -189,7 +195,7 @@ class ReservationServiceClassTest {
         void theCancelledSlotCanBeBookedAgain() {
             ReservationResponse rebooked = w.service.createReservation(
                     new ReservationRequest("booker2", w.roomA.getSpaceId(),
-                            at("13:00"), at("15:30"), 2));
+                            at("13:00"), at("15:30"), 2), CLIENT_ID);
 
             assertEquals(ReservationStatus.CONFIRMED, rebooked.status());
             assertEquals(2, list("booker2").size());
@@ -210,18 +216,18 @@ class ReservationServiceClassTest {
     void movingToAnotherSpaceRechecksThatSpacesCapacityAndPrice() {
         Long id = world.service.createReservation(
                 new ReservationRequest("booker1", world.roomB.getSpaceId(),
-                        at("10:00"), at("12:00"), 10)).reservationId();
+                        at("10:00"), at("12:00"), 10), CLIENT_ID).reservationId();
 
         ResponseStatusException tooBig = assertThrows(
                 ResponseStatusException.class,
                 () -> world.service.modifyReservation(id,
                         new ReservationUpdateRequest("booker1",
-                                world.roomA.getSpaceId(), null, null, null)));
+                                world.roomA.getSpaceId(), null, null, null), CLIENT_ID));
         assertEquals(HttpStatus.BAD_REQUEST, tooBig.getStatusCode());
 
         ReservationResponse moved = world.service.modifyReservation(id,
                 new ReservationUpdateRequest("booker1",
-                        world.roomA.getSpaceId(), null, null, 5));
+                        world.roomA.getSpaceId(), null, null, 5), CLIENT_ID);
         assertEquals(world.roomA.getSpaceId(), moved.spaceId());
         assertEquals(new BigDecimal("40.00"), moved.price());
     }
@@ -230,21 +236,21 @@ class ReservationServiceClassTest {
     void aBookingOnlyConflictsWithOtherBookingsNotItself() {
         Long booker1Reservation = world.service.createReservation(
                 new ReservationRequest("booker1", world.roomA.getSpaceId(),
-                        at("10:00"), at("12:00"), 2)).reservationId();
+                        at("10:00"), at("12:00"), 2), CLIENT_ID).reservationId();
         world.service.createReservation(
                 new ReservationRequest("booker2", world.roomA.getSpaceId(),
-                        at("12:00"), at("14:00"), 2));
+                        at("12:00"), at("14:00"), 2), CLIENT_ID);
 
         ResponseStatusException clash = assertThrows(
                 ResponseStatusException.class,
                 () -> world.service.modifyReservation(booker1Reservation,
                         new ReservationUpdateRequest("booker1", null,
-                                null, at("12:30"), null)));
+                                null, at("12:30"), null), CLIENT_ID));
         assertEquals(HttpStatus.CONFLICT, clash.getStatusCode());
 
         ReservationResponse shrunk = world.service.modifyReservation(booker1Reservation,
                 new ReservationUpdateRequest("booker1", null,
-                        null, at("11:00"), null));
+                        null, at("11:00"), null), CLIENT_ID);
         assertEquals(new BigDecimal("20.00"), shrunk.price());
     }
 
@@ -279,10 +285,14 @@ class ReservationServiceClassTest {
             bookers.save(new Booker("booker1", "Karin Novelia"));
             bookers.save(new Booker("booker2", "Shriya Mani"));
 
+            Clients clients = new Clients();
+            clients.save(new Client(CLIENT_ID, "Class Test Client"));
+
             service = new ReservationService(
                     fake(ReservationRepository.class, new Reservations()),
                     fake(BookerRepository.class, bookers),
-                    fake(SpaceRepository.class, spaces));
+                    fake(SpaceRepository.class, spaces),
+                    fake(ClientRepository.class, clients));
         }
     }
 }

@@ -6,6 +6,56 @@
   },
   "item": [
     {
+      "name": "0. Register Client",
+      "item": [
+        {
+          "name": "Register client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/clients",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "clients"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Response has a client ID\", () => pm.expect(body.clientId).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"clientId\", body.clientId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "1. Spaces",
       "item": [
         {
@@ -600,6 +650,7 @@
                   "const body = pm.response.json();",
                   "pm.test(\"Reservation is confirmed\", () => pm.expect(body.status).to.eql(\"CONFIRMED\"));",
                   "pm.test(\"Price is 2 hours x 30.00\", () => pm.expect(body.price).to.eql(60));",
+                  "pm.test(\"Records which client created it\", () => pm.expect(body.createdByClientId).to.eql(pm.collectionVariables.get(\"clientId\")));",
                   "pm.collectionVariables.set(\"reservationId\", body.reservationId);"
                 ]
               }
@@ -938,6 +989,109 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"Status is 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create reservation - missing X-Client-ID (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookerId\": \"{{bookerId}}\",\n  \"spaceId\": {{spaceId}},\n  \"startTime\": \"2027-03-02T10:00\",\n  \"endTime\": \"2027-03-02T12:00\",\n  \"groupSize\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.remove(\"X-Client-ID\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create reservation - unregistered X-Client-ID (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/reservations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservations"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookerId\": \"{{bookerId}}\",\n  \"spaceId\": {{spaceId}},\n  \"startTime\": \"2027-03-02T10:00\",\n  \"endTime\": \"2027-03-02T12:00\",\n  \"groupSize\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.headers.upsert({ key: \"X-Client-ID\", value: \"not-registered\" });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Names the unknown client\", () => pm.expect(pm.response.json().detail).to.eql(\"Unknown client: not-registered\"));"
                 ]
               }
             }
@@ -1840,6 +1994,25 @@
     {
       "key": "secondReservationId",
       "value": ""
+    },
+    {
+      "key": "clientId",
+      "value": ""
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Every request identifies this Postman run as one client instance.",
+          "const id = pm.collectionVariables.get(\"clientId\");",
+          "if (id) {",
+          "    pm.request.headers.upsert({ key: \"X-Client-ID\", value: id });",
+          "}"
+        ]
+      }
     }
   ]
 }

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -28,6 +29,9 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api/reservations")
 public class ReservationController {
+
+    /** Header that identifies the calling client instance. */
+    private static final String CLIENT_HEADER = "X-Client-ID";
 
     /**
      * Service handling reservation business logic.
@@ -74,6 +78,7 @@ public class ReservationController {
      * 
      * @param id the reservation ID
      * @param bookerId the booker ID
+     * @param clientId the requesting client instance's ID
      * @return the cancellation response containing refund details
      * @throws ResponseStatusException if the reservation cannot be cancelled
      * @throws IllegalArgumentException if the refund amount is invalid
@@ -83,10 +88,11 @@ public class ReservationController {
     @PostMapping("/{id}/cancel")
     public ResponseEntity<CancellationResponse> cancelReservation(
             @PathVariable final Long id,
-            @RequestParam final String bookerId) {
+            @RequestParam final String bookerId,
+            @RequestHeader(CLIENT_HEADER) final String clientId) {
 
         CancellationResponse response =
-            reservationService.cancelReservation(id, bookerId);
+            reservationService.cancelReservation(id, bookerId, clientId);
 
         return ResponseEntity.ok(response);
     }
@@ -95,13 +101,15 @@ public class ReservationController {
      * Creates a reservation.
      *
      * @param request the reservation to create
+     * @param clientId the requesting client instance's ID
      * @return the confirmed reservation, including its price
      */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ReservationResponse createReservation(
-            @Valid @RequestBody final ReservationRequest request) {
-        return reservationService.createReservation(request);
+            @Valid @RequestBody final ReservationRequest request,
+            @RequestHeader(CLIENT_HEADER) final String clientId) {
+        return reservationService.createReservation(request, clientId);
     }
 
     /**
@@ -109,12 +117,15 @@ public class ReservationController {
      *
      * @param reservationId the reservation to modify
      * @param request the fields to change
+     * @param clientId the requesting client instance's ID
      * @return the updated reservation, including its new price
      */
     @PatchMapping("/{reservationId}")
     public ReservationResponse modifyReservation(
             @PathVariable final Long reservationId,
-            @Valid @RequestBody final ReservationUpdateRequest request) {
-        return reservationService.modifyReservation(reservationId, request);
+            @Valid @RequestBody final ReservationUpdateRequest request,
+            @RequestHeader(CLIENT_HEADER) final String clientId) {
+        return reservationService.modifyReservation(
+                reservationId, request, clientId);
     }
 }

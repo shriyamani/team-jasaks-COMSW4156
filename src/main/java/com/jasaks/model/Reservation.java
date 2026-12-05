@@ -76,6 +76,10 @@ public class Reservation {
     @JoinColumn(name = "space_id")
     private Space space;
 
+    /** ID of the registered client instance that created this reservation. */
+    @Column(name = "created_by_client_id")
+    private String createdByClientId;
+
     /** No-arg constructor required by JPA. */
     protected Reservation() { }
 
@@ -200,6 +204,24 @@ public class Reservation {
      */
     public BigDecimal getRefundAmount() {
         return refundAmount;
+    }
+
+    /**
+     * Returns the ID of the client instance that created this reservation.
+     *
+     * @return the creating client's ID, or null for older reservations
+     */
+    public String getCreatedByClientId() {
+        return createdByClientId;
+    }
+
+    /**
+     * Records which client instance created this reservation.
+     *
+     * @param createdByClientId the creating client's ID
+     */
+    public void setCreatedByClientId(final String createdByClientId) {
+        this.createdByClientId = createdByClientId;
     }
 
     /**

@@ -68,6 +68,8 @@ class ServiceRepositoryIntegrationTest {
     private static final LocalDateTime DAY = LocalDateTime.of(2030, 6, 3, 0, 0);
     private static final LocalDateTime TEN = DAY.withHour(10);
     private static final LocalDateTime NOON = DAY.withHour(12);
+    /** Registered client instance that every reservation call comes from. */
+    private static final String CLIENT_ID = "integration-client";
 
     @Autowired
     private PlaceRepository places;
@@ -98,6 +100,8 @@ class ServiceRepositoryIntegrationTest {
 
         @Autowired
         private ReservationService service;
+        @Autowired
+        private ClientRepository clientRepository;
 
         private Space room;
 
@@ -106,13 +110,14 @@ class ServiceRepositoryIntegrationTest {
             room = saveSpace(savePlace(LocalTime.of(20, 0)), "Room A", 6);
             bookers.save(new Booker("booker1", "Karin Novelia"));
             bookers.save(new Booker("booker2", "Shriya Mani"));
+            clientRepository.save(new Client(CLIENT_ID, "Integration Client"));
         }
 
         @Test
         void aCreatedReservationIsSavedWithItsPriceAndCreationTime() {
             ReservationResponse created = service.createReservation(
                     new ReservationRequest("booker1", room.getSpaceId(), TEN,
-                            NOON, 4));
+                            NOON, 4), CLIENT_ID);
 
             Reservation saved =
                     reservations.findById(created.reservationId()).orElseThrow();
@@ -124,12 +129,12 @@ class ServiceRepositoryIntegrationTest {
         @Test
         void aCancelledReservationDoesNotBlockANewBooking() {
             Long id = service.createReservation(new ReservationRequest(
-                    "booker1", room.getSpaceId(), TEN, NOON, 4)).reservationId();
-            service.cancelReservation(id, "booker1");
+                    "booker1", room.getSpaceId(), TEN, NOON, 4), CLIENT_ID).reservationId();
+            service.cancelReservation(id, "booker1", CLIENT_ID);
 
             ReservationResponse rebooked = service.createReservation(
                     new ReservationRequest("booker2", room.getSpaceId(), TEN,
-                            NOON, 2));
+                            NOON, 2), CLIENT_ID);
 
             assertEquals(ReservationStatus.CONFIRMED, rebooked.status());
         }
@@ -137,24 +142,24 @@ class ServiceRepositoryIntegrationTest {
         @Test
         void anActiveReservationBlocksAnOverlappingOne() {
             service.createReservation(new ReservationRequest(
-                    "booker1", room.getSpaceId(), TEN, NOON, 4));
+                    "booker1", room.getSpaceId(), TEN, NOON, 4), CLIENT_ID);
 
             ResponseStatusException e = assertThrows(
                     ResponseStatusException.class,
                     () -> service.createReservation(new ReservationRequest(
                             "booker2", room.getSpaceId(), TEN.plusHours(1),
-                            NOON.plusHours(1), 2)));
+                            NOON.plusHours(1), 2), CLIENT_ID));
             assertEquals(HttpStatus.CONFLICT, e.getStatusCode());
         }
 
         @Test
         void modifyDoesNotConflictWithItself() {
             Long id = service.createReservation(new ReservationRequest(
-                    "booker1", room.getSpaceId(), TEN, NOON, 4)).reservationId();
+                    "booker1", room.getSpaceId(), TEN, NOON, 4), CLIENT_ID).reservationId();
 
             ReservationResponse moved = service.modifyReservation(id,
                     new ReservationUpdateRequest("booker1", null,
-                            TEN.plusMinutes(30), NOON, null));
+                            TEN.plusMinutes(30), NOON, null), CLIENT_ID);
 
             assertEquals(new BigDecimal("30.00"), moved.price());
             assertEquals(new BigDecimal("30.00"),
@@ -166,7 +171,7 @@ class ServiceRepositoryIntegrationTest {
             ResponseStatusException e = assertThrows(
                     ResponseStatusException.class,
                     () -> service.createReservation(new ReservationRequest(
-                            "nobody", room.getSpaceId(), TEN, NOON, 1)));
+                            "nobody", room.getSpaceId(), TEN, NOON, 1), CLIENT_ID));
             assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
         }
     }

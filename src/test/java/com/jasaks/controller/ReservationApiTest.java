@@ -205,6 +205,7 @@ class ReservationApiTest extends ApiTestBase {
         private ResultActions send(
                 final String json) throws Exception {
             return mvc.perform(post("/api/reservations")
+                    .header(CLIENT_HEADER, clientId)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json));
         }
@@ -216,7 +217,32 @@ class ReservationApiTest extends ApiTestBase {
                     .andExpect(jsonPath("$.reservationId").exists())
                     .andExpect(jsonPath("$.status").value("CONFIRMED"))
                     .andExpect(jsonPath("$.price").value(60.00))
-                    .andExpect(jsonPath("$.bookerId").value("booker1"));
+                    .andExpect(jsonPath("$.bookerId").value("booker1"))
+                    .andExpect(jsonPath("$.createdByClientId")
+                            .value(clientId));
+        }
+
+        /** Invalid partition for a request with no X-Client-ID header. */
+        @Test
+        void rejectsARequestWithoutAClientId() throws Exception {
+            mvc.perform(post("/api/reservations")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body("2030-06-10T10:00:00",
+                                    "2030-06-10T12:00:00", 2)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        /** Invalid partition for a client ID that was never registered. */
+        @Test
+        void rejectsAnUnregisteredClientId() throws Exception {
+            mvc.perform(post("/api/reservations")
+                            .header(CLIENT_HEADER, "not-registered")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body("2030-06-10T10:00:00",
+                                    "2030-06-10T12:00:00", 2)))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.detail")
+                            .value("Unknown client: not-registered"));
         }
 
         @Test
@@ -400,6 +426,7 @@ class ReservationApiTest extends ApiTestBase {
         @Test // E8-27
         void rejectsNonJson() throws Exception {
             mvc.perform(post("/api/reservations")
+                            .header(CLIENT_HEADER, clientId)
                             .contentType(MediaType.TEXT_PLAIN).content("book it"))
                     .andExpect(status().isUnsupportedMediaType());
         }
@@ -446,8 +473,30 @@ class ReservationApiTest extends ApiTestBase {
         private ResultActions send(final Long id, final String json)
                 throws Exception {
             return mvc.perform(patch("/api/reservations/" + id)
+                    .header(CLIENT_HEADER, clientId)
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(json));
+        }
+
+        /** Invalid partition for a modify request with no X-Client-ID header. */
+        @Test
+        void rejectsARequestWithoutAClientId() throws Exception {
+            mvc.perform(patch("/api/reservations/" + reservationId)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"bookerId\": \"booker1\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        /** Invalid partition for a modify request from an unregistered client. */
+        @Test
+        void rejectsAnUnregisteredClientId() throws Exception {
+            mvc.perform(patch("/api/reservations/" + reservationId)
+                            .header(CLIENT_HEADER, "not-registered")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"bookerId\": \"booker1\"}"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.detail")
+                            .value("Unknown client: not-registered"));
         }
 
         @Test
@@ -686,6 +735,7 @@ class ReservationApiTest extends ApiTestBase {
         private ResultActions cancel(final Object id, final String bookerId)
                 throws Exception {
             return mvc.perform(post("/api/reservations/{id}/cancel", id)
+                    .header(CLIENT_HEADER, clientId)
                     .param("bookerId", bookerId));
         }
 
@@ -712,8 +762,30 @@ class ReservationApiTest extends ApiTestBase {
         @Test
         void rejectsAMissingBookerId() throws Exception {
             mvc.perform(post("/api/reservations/{id}/cancel",
-                            booking.getReservationId()))
+                            booking.getReservationId())
+                            .header(CLIENT_HEADER, clientId))
                     .andExpect(status().isBadRequest());
+        }
+
+        /** Invalid partition for a cancel request with no X-Client-ID header. */
+        @Test
+        void rejectsARequestWithoutAClientId() throws Exception {
+            mvc.perform(post("/api/reservations/{id}/cancel",
+                            booking.getReservationId())
+                            .param("bookerId", "booker1"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        /** Invalid partition for a cancel request from an unregistered client. */
+        @Test
+        void rejectsAnUnregisteredClientId() throws Exception {
+            mvc.perform(post("/api/reservations/{id}/cancel",
+                            booking.getReservationId())
+                            .header(CLIENT_HEADER, "not-registered")
+                            .param("bookerId", "booker1"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.detail")
+                            .value("Unknown client: not-registered"));
         }
 
         /** Invalid partition for bookerId that belongs to a different booker. */
@@ -832,6 +904,7 @@ class ReservationApiTest extends ApiTestBase {
                     .andExpect(jsonPath("$[*].request.spaceId", not(hasItem(roomId))));
 
             mvc.perform(post("/api/reservations/{id}/cancel", id)
+                            .header(CLIENT_HEADER, clientId)
                             .param("bookerId", "booker1"))
                     .andExpect(status().isOk());
             search(at("14:00"), at("16:00"))

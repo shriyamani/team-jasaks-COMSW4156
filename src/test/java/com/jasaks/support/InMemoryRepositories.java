@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.jasaks.model.Booker;
+import com.jasaks.model.Client;
 import com.jasaks.model.Place;
 import com.jasaks.model.Reservation;
 import com.jasaks.model.ReservationStatus;
@@ -258,6 +259,25 @@ public final class InMemoryRepositories {
                         "duplicate key: " + b.getBookerId());
             }
             return save(b);
+        }
+    }
+
+    /** Backs {@code ClientRepository}. */
+    public static final class Clients {
+
+        private final Map<String, Client> rows = new LinkedHashMap<>();
+
+        public Client save(final Client c) {
+            rows.put(c.getClientId(), c);
+            return c;
+        }
+
+        public Optional<Client> findById(final String id) {
+            return Optional.ofNullable(rows.get(id));
+        }
+
+        public boolean existsById(final String id) {
+            return id != null && rows.containsKey(id);
         }
     }
 }
