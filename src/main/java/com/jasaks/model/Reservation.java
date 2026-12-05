@@ -208,6 +208,7 @@ public class Reservation {
      * @param endTime the new end time
      */
     public void setEndTime(final LocalDateTime endTime) {
+        requireNotCancelled();
         this.endTime = endTime;
     }
 
@@ -217,6 +218,7 @@ public class Reservation {
      * @param startTime the new start time
      */
     public void setStartTime(final LocalDateTime startTime) {
+        requireNotCancelled();
         this.startTime = startTime;
     }
 
@@ -226,6 +228,7 @@ public class Reservation {
      * @param price the new price
      */
     public void setPrice(final BigDecimal price) {
+        requireNotCancelled();
         this.price = price;
     }
 
@@ -235,6 +238,7 @@ public class Reservation {
      * @param groupSize the new group size
      */
     public void setGroupSize(final int groupSize) {
+        requireNotCancelled();
         this.groupSize = groupSize;
     }
 
@@ -244,6 +248,7 @@ public class Reservation {
      * @param status the new status
      */
     public void setStatus(final ReservationStatus status) {
+        requireNotCancelled();
         this.status = status;
     }
 
@@ -253,6 +258,7 @@ public class Reservation {
      * @param space the new space
      */
     public void setSpace(final Space space) {
+        requireNotCancelled();
         this.space = space;
     }
 
@@ -280,6 +286,20 @@ public class Reservation {
         this.status = ReservationStatus.CANCELLED;
         this.cancelledAt = Instant.now();
         this.refundAmount = amount;
+    }
+
+    /**
+     * Stops a canceled reservation from being changed, so its price can't
+     * drop below the refund already given.
+     *
+     * @throws IllegalStateException if the reservation is canceled
+     */
+    private void requireNotCancelled() {
+        if (this.status == ReservationStatus.CANCELLED) {
+            throw new IllegalStateException(
+                    "A cancelled reservation cannot be changed"
+            );
+        }
     }
 
     /**
