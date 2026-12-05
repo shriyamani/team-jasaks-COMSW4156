@@ -19,6 +19,8 @@ import java.time.LocalDateTime;
  * @param groupSize size of the group attending
  * @param price total price charged for the reservation
  * @param status current status of the reservation
+ * @param createdByClientId ID of the client instance that created the
+ *        reservation (null for reservations made before it was recorded)
  */
 public record ReservationResponse(
         Long reservationId,
@@ -30,7 +32,8 @@ public record ReservationResponse(
         LocalDateTime endTime,
         int groupSize,
         BigDecimal price,
-        ReservationStatus status
+        ReservationStatus status,
+        String createdByClientId
 ) {
 
     /**
@@ -57,7 +60,8 @@ public record ReservationResponse(
                 reservation.getEndTime(),
                 reservation.getGroupSize(),
                 reservation.getPrice(),
-                reservation.getStatus()
+                reservation.getStatus(),
+                reservation.getCreatedByClientId()
         );
     }
 }

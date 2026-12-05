@@ -1,11 +1,13 @@
 package com.jasaks.controller;
 
 import com.jasaks.model.Booker;
+import com.jasaks.model.Client;
 import com.jasaks.model.Place;
 import com.jasaks.model.Reservation;
 import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Space;
 import com.jasaks.repository.BookerRepository;
+import com.jasaks.repository.ClientRepository;
 import com.jasaks.repository.PlaceRepository;
 import com.jasaks.repository.ReservationRepository;
 import com.jasaks.repository.SpaceRepository;
@@ -48,6 +50,9 @@ class ReservationControllerTests {
     private static final LocalDateTime DAY =
             LocalDateTime.of(2030, 6, 10, 0, 0);
 
+    /** Registered client instance that sends the requests. */
+    private static final String CLIENT_ID = "test-client";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -63,6 +68,9 @@ class ReservationControllerTests {
     @Autowired
     private SpaceRepository spaceRepository;
 
+    @Autowired
+    private ClientRepository clientRepository;
+
     private Place place;
     private Space space;
     private Booker booker;
@@ -76,6 +84,7 @@ class ReservationControllerTests {
                 place, "Room 301", 8, new BigDecimal("30.00"), Set.of()));
         booker = bookerRepository.save(new Booker("booker-1", "Alice"));
         bookerRepository.save(new Booker("booker-2", "Bob"));
+        clientRepository.save(new Client(CLIENT_ID, "Test Client"));
     }
 
     private Reservation saveReservation(
@@ -212,7 +221,8 @@ class ReservationControllerTests {
 
         mockMvc.perform(post("/api/reservations/{id}/cancel",
                         reservation.getReservationId())
-                        .param("bookerId", "booker-1"))
+                        .param("bookerId", "booker-1")
+                        .header("X-Client-ID", CLIENT_ID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reservationId")
                         .value(reservation.getReservationId()))
@@ -242,7 +252,8 @@ class ReservationControllerTests {
 
         mockMvc.perform(post("/api/reservations/{id}/cancel",
                         reservation.getReservationId())
-                        .param("bookerId", "booker-1"))
+                        .param("bookerId", "booker-1")
+                        .header("X-Client-ID", CLIENT_ID))
                 .andExpect(status().isConflict());
     }
 
@@ -256,7 +267,8 @@ class ReservationControllerTests {
 
         mockMvc.perform(post("/api/reservations/{id}/cancel",
                         reservation.getReservationId())
-                        .param("bookerId", "booker-1"))
+                        .param("bookerId", "booker-1")
+                        .header("X-Client-ID", CLIENT_ID))
                 .andExpect(status().isConflict());
     }
 }
