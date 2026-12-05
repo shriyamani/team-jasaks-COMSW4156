@@ -15,6 +15,7 @@ import com.jasaks.model.Place;
 import com.jasaks.model.Reservation;
 import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Space;
+import com.jayway.jsonpath.JsonPath;
 import com.jasaks.repository.BookerRepository;
 import com.jasaks.repository.PlaceRepository;
 import com.jasaks.repository.ReservationRepository;
@@ -138,14 +139,23 @@ class WebLayerIntegrationTest {
         private static final MediaType PROBLEM =
                 MediaType.APPLICATION_PROBLEM_JSON;
 
+        /** Header that identifies the calling client instance. */
+        private static final String CLIENT_HEADER = "X-Client-ID";
+
         @Autowired
         private MockMvc mvc;
 
         private Space room;
         private Reservation booking;
+        private String clientId;
 
         @BeforeEach
-        void setUp() {
+        void setUp() throws Exception {
+            clientId = JsonPath.read(mvc.perform(post("/api/clients")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"name\": \"Web Layer Client\"}"))
+                    .andReturn().getResponse().getContentAsString(),
+                    "$.clientId");
             room = spaces.save(new Space(savePlace("Butler Library"),
                     "Room A", 6, new BigDecimal("20.00"), new HashSet<>()));
             Booker booker1 = bookers.save(new Booker("booker1", "Karin Novelia"));
@@ -157,6 +167,7 @@ class WebLayerIntegrationTest {
         @Test
         void badRequest() throws Exception {
             mvc.perform(post("/api/reservations")
+                            .header(CLIENT_HEADER, clientId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("""
                                     {"bookerId": "booker1", "spaceId": %d,
@@ -174,11 +185,25 @@ class WebLayerIntegrationTest {
         @Test
         void forbidden() throws Exception {
             mvc.perform(post("/api/reservations/{id}/cancel",
-                            booking.getReservationId()).param("bookerId", "booker2"))
+                            booking.getReservationId())
+                            .header(CLIENT_HEADER, clientId)
+                            .param("bookerId", "booker2"))
                     .andExpect(status().isForbidden())
                     .andExpect(content().contentTypeCompatibleWith(PROBLEM))
                     .andExpect(jsonPath("$.detail")
                             .value("You cannot cancel this reservation"));
+        }
+
+        @Test
+        void unauthorized() throws Exception {
+            mvc.perform(post("/api/reservations/{id}/cancel",
+                            booking.getReservationId())
+                            .header(CLIENT_HEADER, "not-registered")
+                            .param("bookerId", "booker1"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(content().contentTypeCompatibleWith(PROBLEM))
+                    .andExpect(jsonPath("$.detail")
+                            .value("Unknown client: not-registered"));
         }
 
         @Test
@@ -215,6 +240,7 @@ class WebLayerIntegrationTest {
         @Test
         void validationFailureIsAProblemToo() throws Exception {
             mvc.perform(post("/api/reservations")
+                            .header(CLIENT_HEADER, clientId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"bookerId\": \"\"}"))
                     .andExpect(status().isBadRequest())
@@ -224,6 +250,7 @@ class WebLayerIntegrationTest {
         @Test
         void malformedJsonIsABadRequestNotAServerError() throws Exception {
             mvc.perform(post("/api/reservations")
+                            .header(CLIENT_HEADER, clientId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{not json"))
                     .andExpect(status().isBadRequest())

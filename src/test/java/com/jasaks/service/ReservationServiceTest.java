@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,6 +22,7 @@ import com.jasaks.model.Reservation;
 import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Space;
 import com.jasaks.repository.BookerRepository;
+import com.jasaks.repository.ClientRepository;
 import com.jasaks.repository.ReservationRepository;
 import com.jasaks.repository.SpaceRepository;
 import java.lang.reflect.Field;
@@ -80,6 +82,12 @@ public final class ReservationServiceTest {
     /** ID used to model missing entities. */
     private static final Long MISSING_ID = 999L;
 
+    /** Registered client instance that sends the requests. */
+    private static final String CLIENT_ID = "client-1";
+
+    /** ID of a client instance that never registered. */
+    private static final String UNKNOWN_CLIENT = "ghost";
+
     /** Mocked reservation repository. */
     @Mock
     private ReservationRepository reservationRepository;
@@ -91,6 +99,10 @@ public final class ReservationServiceTest {
     /** Mocked space repository. */
     @Mock
     private SpaceRepository spaceRepository;
+
+    /** Mocked client repository; CLIENT_ID is registered. */
+    @Mock
+    private ClientRepository clientRepository;
 
     /** Service under test. */
     @InjectMocks
@@ -182,6 +194,8 @@ public final class ReservationServiceTest {
      */
     @BeforeEach
     public void setUp() throws Exception {
+        lenient().when(clientRepository.existsById(CLIENT_ID))
+                .thenReturn(true);
         booker = new Booker(BOOKER_ID, "Janice Wong");
         otherBooker = new Booker(OTHER_BOOKER_ID, "Other Person");
 
@@ -487,7 +501,7 @@ public final class ReservationServiceTest {
 
             final CancellationResponse response =
                     reservationService.cancelReservation(
-                            RESERVATION_ONE_ID, BOOKER_ID);
+                            RESERVATION_ONE_ID, BOOKER_ID, CLIENT_ID);
 
             assertEquals(RESERVATION_ONE_ID, response.reservationId());
             assertEquals(ReservationStatus.CANCELLED, response.status());
@@ -509,7 +523,7 @@ public final class ReservationServiceTest {
 
             final CancellationResponse response =
                     reservationService.cancelReservation(
-                            RESERVATION_ONE_ID, BOOKER_ID);
+                            RESERVATION_ONE_ID, BOOKER_ID, CLIENT_ID);
 
             assertMoney("0.00", response.refundAmount());
             assertTrue(response.refundExplanation()
@@ -537,7 +551,7 @@ public final class ReservationServiceTest {
 
                 final CancellationResponse response =
                         reservationService.cancelReservation(
-                                RESERVATION_ONE_ID, BOOKER_ID);
+                                RESERVATION_ONE_ID, BOOKER_ID, CLIENT_ID);
 
                 assertMoney("25.00", response.refundAmount());
             }
@@ -555,7 +569,7 @@ public final class ReservationServiceTest {
 
             final CancellationResponse response =
                     reservationService.cancelReservation(
-                            RESERVATION_ONE_ID, BOOKER_ID);
+                            RESERVATION_ONE_ID, BOOKER_ID, CLIENT_ID);
 
             assertMoney("0.00", response.refundAmount());
         }
@@ -572,7 +586,7 @@ public final class ReservationServiceTest {
 
             final CancellationResponse response =
                     reservationService.cancelReservation(
-                            RESERVATION_ONE_ID, BOOKER_ID);
+                            RESERVATION_ONE_ID, BOOKER_ID, CLIENT_ID);
 
             assertMoney("50.00", response.refundAmount());
         }
@@ -589,7 +603,7 @@ public final class ReservationServiceTest {
 
             assertThrows(IllegalArgumentException.class,
                     () -> reservationService.cancelReservation(
-                            RESERVATION_ONE_ID, BOOKER_ID));
+                            RESERVATION_ONE_ID, BOOKER_ID, CLIENT_ID));
             verifyNoSave();
         }
 
@@ -603,7 +617,7 @@ public final class ReservationServiceTest {
 
             assertStatus(HttpStatus.NOT_FOUND,
                     () -> reservationService.cancelReservation(
-                            MISSING_ID, BOOKER_ID));
+                            MISSING_ID, BOOKER_ID, CLIENT_ID));
         }
 
         /**
@@ -617,7 +631,7 @@ public final class ReservationServiceTest {
 
             assertStatus(HttpStatus.FORBIDDEN,
                     () -> reservationService.cancelReservation(
-                            RESERVATION_ONE_ID, OTHER_BOOKER_ID));
+                            RESERVATION_ONE_ID, OTHER_BOOKER_ID, CLIENT_ID));
             verifyNoSave();
         }
 
@@ -633,7 +647,7 @@ public final class ReservationServiceTest {
 
             assertStatus(HttpStatus.CONFLICT,
                     () -> reservationService.cancelReservation(
-                            RESERVATION_ONE_ID, BOOKER_ID));
+                            RESERVATION_ONE_ID, BOOKER_ID, CLIENT_ID));
             verifyNoSave();
         }
 
@@ -650,7 +664,7 @@ public final class ReservationServiceTest {
 
             assertStatus(HttpStatus.CONFLICT,
                     () -> reservationService.cancelReservation(
-                            RESERVATION_ONE_ID, BOOKER_ID));
+                            RESERVATION_ONE_ID, BOOKER_ID, CLIENT_ID));
             verifyNoSave();
         }
     }
@@ -676,7 +690,7 @@ public final class ReservationServiceTest {
 
             final ReservationResponse response =
                     reservationService.createReservation(createRequest(
-                            BOOKER_ID, SPACE_ONE_ID, start, end, 4));
+                            BOOKER_ID, SPACE_ONE_ID, start, end, 4), CLIENT_ID);
 
             assertEquals(BOOKER_ID, response.bookerId());
             assertEquals(SPACE_ONE_ID, response.spaceId());
@@ -702,7 +716,7 @@ public final class ReservationServiceTest {
 
             final ReservationResponse response =
                     reservationService.createReservation(createRequest(
-                            BOOKER_ID, SPACE_ONE_ID, start, end, 1));
+                            BOOKER_ID, SPACE_ONE_ID, start, end, 1), CLIENT_ID);
 
             assertMoney("0.42", response.price());
         }
@@ -722,7 +736,7 @@ public final class ReservationServiceTest {
 
             final ReservationResponse response =
                     reservationService.createReservation(createRequest(
-                            BOOKER_ID, SPACE_ONE_ID, start, end, 1));
+                            BOOKER_ID, SPACE_ONE_ID, start, end, 1), CLIENT_ID);
 
             assertMoney("0.00", response.price());
         }
@@ -737,11 +751,11 @@ public final class ReservationServiceTest {
             assertStatus(HttpStatus.BAD_REQUEST,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, SPACE_ONE_ID,
-                                    start, start, 1)));
+                                    start, start, 1), CLIENT_ID));
             assertStatus(HttpStatus.BAD_REQUEST,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, SPACE_ONE_ID,
-                                    start, start.minusMinutes(1), 1)));
+                                    start, start.minusMinutes(1), 1), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -757,7 +771,7 @@ public final class ReservationServiceTest {
             assertStatus(HttpStatus.NOT_FOUND,
                     () -> reservationService.createReservation(
                             createRequest("unknown", SPACE_ONE_ID,
-                                    start, start.plusHours(1), 1)));
+                                    start, start.plusHours(1), 1), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -774,7 +788,7 @@ public final class ReservationServiceTest {
             assertStatus(HttpStatus.NOT_FOUND,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, MISSING_ID,
-                                    start, start.plusHours(1), 1)));
+                                    start, start.plusHours(1), 1), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -790,7 +804,7 @@ public final class ReservationServiceTest {
             assertStatus(HttpStatus.UNPROCESSABLE_CONTENT,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, SPACE_ONE_ID,
-                                    past, past.plusHours(1), 1)));
+                                    past, past.plusHours(1), 1), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -809,7 +823,7 @@ public final class ReservationServiceTest {
 
             final ReservationResponse response =
                     reservationService.createReservation(createRequest(
-                            BOOKER_ID, SPACE_ONE_ID, start, end, 6));
+                            BOOKER_ID, SPACE_ONE_ID, start, end, 6), CLIENT_ID);
 
             assertEquals(6, response.groupSize());
         }
@@ -826,7 +840,7 @@ public final class ReservationServiceTest {
             assertStatus(HttpStatus.BAD_REQUEST,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, SPACE_ONE_ID,
-                                    start, start.plusHours(2), 7)));
+                                    start, start.plusHours(2), 7), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -845,11 +859,11 @@ public final class ReservationServiceTest {
             assertStatus(HttpStatus.UNPROCESSABLE_CONTENT,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, SPACE_ONE_ID,
-                                    early, early.plusHours(2), 1)));
+                                    early, early.plusHours(2), 1), CLIENT_ID));
             assertStatus(HttpStatus.UNPROCESSABLE_CONTENT,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, SPACE_ONE_ID,
-                                    late.minusHours(1), late, 1)));
+                                    late.minusHours(1), late, 1), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -866,7 +880,7 @@ public final class ReservationServiceTest {
             assertStatus(HttpStatus.UNPROCESSABLE_CONTENT,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, SPACE_ONE_ID,
-                                    late, late.plusHours(2), 1)));
+                                    late, late.plusHours(2), 1), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -885,7 +899,7 @@ public final class ReservationServiceTest {
             assertStatus(HttpStatus.CONFLICT,
                     () -> reservationService.createReservation(
                             createRequest(BOOKER_ID, SPACE_ONE_ID,
-                                    start, end, 2)));
+                                    start, end, 2), CLIENT_ID));
             verifyNoSave();
         }
     }
@@ -915,7 +929,7 @@ public final class ReservationServiceTest {
                     reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, null, null, null,
-                                    null));
+                                    null), CLIENT_ID);
 
             assertEquals(reservationOne.getStartTime(),
                     response.startTime());
@@ -946,7 +960,7 @@ public final class ReservationServiceTest {
                     reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, SPACE_TWO_ID,
-                                    newStart, newEnd, 10));
+                                    newStart, newEnd, 10), CLIENT_ID);
 
             assertEquals(SPACE_TWO_ID, response.spaceId());
             assertEquals(10, response.groupSize());
@@ -965,7 +979,7 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             MISSING_ID,
                             updateRequest(BOOKER_ID, null, null, null,
-                                    null)));
+                                    null), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -984,7 +998,7 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest("unknown", null, null, null,
-                                    null)));
+                                    null), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -1003,7 +1017,7 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(OTHER_BOOKER_ID, null, null,
-                                    null, null)));
+                                    null, null), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -1022,7 +1036,7 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, null, null, null,
-                                    null)));
+                                    null), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -1042,7 +1056,7 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, null,
-                                    futureMorning(), null, null)));
+                                    futureMorning(), null, null), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -1061,7 +1075,7 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, null, start, start,
-                                    null)));
+                                    null), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -1079,7 +1093,7 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, null, null, null,
-                                    7)));
+                                    7), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -1098,7 +1112,7 @@ public final class ReservationServiceTest {
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, null,
                                     futureMorning().minusDays(2), null,
-                                    null)));
+                                    null), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -1117,7 +1131,7 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, null, early,
-                                    early.plusHours(2), null)));
+                                    early.plusHours(2), null), CLIENT_ID));
             verifyNoSave();
         }
 
@@ -1139,11 +1153,80 @@ public final class ReservationServiceTest {
                     () -> reservationService.modifyReservation(
                             RESERVATION_ONE_ID,
                             updateRequest(BOOKER_ID, null, null, null,
-                                    null)));
+                                    null), CLIENT_ID));
             verifyNoSave();
             verify(reservationRepository).hasOverlapExcluding(
                     SPACE_ONE_ID, reservationOne.getStartTime(),
                     reservationOne.getEndTime(), RESERVATION_ONE_ID);
+        }
+    }
+
+    /**
+     * Tests that create, modify and cancel all require a registered client.
+     */
+    @Nested
+    final class ClientChecks {
+
+        /**
+         * An unregistered client cannot create a reservation.
+         */
+        @Test
+        public void testCreateRejectsUnregisteredClient() {
+            final LocalDateTime start = futureMorning();
+
+            assertStatus(HttpStatus.UNAUTHORIZED,
+                    () -> reservationService.createReservation(
+                            createRequest(BOOKER_ID, SPACE_ONE_ID,
+                                    start, start.plusHours(1), 1),
+                            UNKNOWN_CLIENT));
+            verifyNoSave();
+        }
+
+        /**
+         * An unregistered client cannot modify a reservation.
+         */
+        @Test
+        public void testModifyRejectsUnregisteredClient() {
+            assertStatus(HttpStatus.UNAUTHORIZED,
+                    () -> reservationService.modifyReservation(
+                            RESERVATION_ONE_ID,
+                            updateRequest(BOOKER_ID, null, null, null,
+                                    null),
+                            UNKNOWN_CLIENT));
+            verifyNoSave();
+        }
+
+        /**
+         * An unregistered client cannot cancel a reservation.
+         */
+        @Test
+        public void testCancelRejectsUnregisteredClient() {
+            assertStatus(HttpStatus.UNAUTHORIZED,
+                    () -> reservationService.cancelReservation(
+                            RESERVATION_ONE_ID, BOOKER_ID,
+                            UNKNOWN_CLIENT));
+            verifyNoSave();
+        }
+
+        /**
+         * A created reservation records the client that made it.
+         */
+        @Test
+        public void testCreateRecordsClientId() {
+            final LocalDateTime start = futureMorning();
+            final LocalDateTime end = start.plusHours(2);
+            stubBooker();
+            stubSpace();
+            when(reservationRepository.hasOverlap(
+                    SPACE_ONE_ID, start, end)).thenReturn(false);
+            stubSave();
+
+            final ReservationResponse response =
+                    reservationService.createReservation(createRequest(
+                            BOOKER_ID, SPACE_ONE_ID, start, end, 4),
+                            CLIENT_ID);
+
+            assertEquals(CLIENT_ID, response.createdByClientId());
         }
     }
 }

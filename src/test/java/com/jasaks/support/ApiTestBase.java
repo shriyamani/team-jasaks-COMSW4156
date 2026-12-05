@@ -35,8 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * Starts the whole application and sends real HTTP requests through
  * MockMvc. Before each test it saves one place, one space and two bookers
- * through the repositories; after each test the transaction is rolled back.
- * Tests then work only through HTTP.
+ * through the repositories and registers a client through POST /api/clients;
+ * after each test the transaction is rolled back. Tests then work only
+ * through HTTP, and the shared request helpers send that client's ID in the
+ * X-Client-ID header.
  *
  * Place names are unusual on purpose: the search endpoint looks places up
  * by name, and a name shared with leftover data would make that lookup fail.
@@ -53,6 +55,9 @@ public abstract class ApiTestBase {
     /** Name of the fixture place, for search requests. */
     protected static final String PLACE_NAME = "API Test Hall";
 
+    /** Header that identifies the calling client instance. */
+    protected static final String CLIENT_HEADER = "X-Client-ID";
+
     @Autowired
     protected MockMvc mvc;
     @Autowired
@@ -68,6 +73,8 @@ public abstract class ApiTestBase {
     protected Space room;
     protected Booker booker1;
     protected Booker booker2;
+    /** ID issued by POST /api/clients to this test's client. */
+    protected String clientId;
 
     @BeforeEach
     void saveFixture() {
@@ -76,6 +83,15 @@ public abstract class ApiTestBase {
         room = saveSpace(place, "Room A", 6, "20.00", Set.of());
         booker1 = bookers.save(new Booker("booker1", "Karin Novelia"));
         booker2 = bookers.save(new Booker("booker2", "Shriya Mani"));
+    }
+
+    @BeforeEach
+    void registerClient() throws Exception {
+        clientId = JsonPath.read(mvc.perform(post("/api/clients")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"API Test Client\"}"))
+                .andReturn().getResponse().getContentAsString(),
+                "$.clientId");
     }
 
     // ------------------------------------------------------------ data
@@ -113,19 +129,19 @@ public abstract class ApiTestBase {
 
     protected ResultActions postJson(final String url, final String json,
                                      final Object... vars) throws Exception {
-        return mvc.perform(post(url, vars)
+        return mvc.perform(post(url, vars).header(CLIENT_HEADER, clientId)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     protected ResultActions putJson(final String url, final String json,
                                     final Object... vars) throws Exception {
-        return mvc.perform(put(url, vars)
+        return mvc.perform(put(url, vars).header(CLIENT_HEADER, clientId)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 
     protected ResultActions patchJson(final String url, final String json,
                                       final Object... vars) throws Exception {
-        return mvc.perform(patch(url, vars)
+        return mvc.perform(patch(url, vars).header(CLIENT_HEADER, clientId)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
     }
 

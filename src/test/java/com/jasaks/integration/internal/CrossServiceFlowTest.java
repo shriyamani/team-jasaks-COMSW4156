@@ -2,9 +2,11 @@ package com.jasaks.integration.internal;
 
 import com.jasaks.dto.*;
 import com.jasaks.model.Booker;
+import com.jasaks.model.Client;
 import com.jasaks.model.Place;
 import com.jasaks.model.Space;
 import com.jasaks.repository.BookerRepository;
+import com.jasaks.repository.ClientRepository;
 import com.jasaks.repository.PlaceRepository;
 import com.jasaks.repository.SpaceRepository;
 import com.jasaks.service.BookerService;
@@ -51,12 +53,22 @@ class CrossServiceFlowTest {
     /** Monday 3 June 2030, 00:00. Far enough ahead to be bookable. */
     private static final LocalDateTime DAY = LocalDateTime.of(2030, 6, 3, 0, 0);
 
+    /** Registered client instance that every reservation call comes from. */
+    private static final String CLIENT_ID = "integration-client";
+
     @Autowired
     private ReservationService reservationService;
     @Autowired
     private PlaceRepository places;
     @Autowired
     private BookerRepository bookers;
+    @Autowired
+    private ClientRepository clients;
+
+    @BeforeEach
+    void registerClient() {
+        clients.save(new Client(CLIENT_ID, "Integration Client"));
+    }
 
     private Place savePlace(final LocalTime close) {
         return places.save(new Place("Butler Library", "America/New_York",
@@ -106,7 +118,7 @@ class CrossServiceFlowTest {
 
             ReservationResponse booked = reservationService.createReservation(
                     new ReservationRequest("booker1", room.spaceId(), start, end,
-                            2));
+                            2), CLIENT_ID);
 
             assertEquals(quoted, booked.price());
             assertTrue(search(start, end).isEmpty());
@@ -169,7 +181,7 @@ class CrossServiceFlowTest {
 
             reservationService.modifyReservation(id,
                     new ReservationUpdateRequest("booker1", null, null,
-                            DAY.withHour(12), null));
+                            DAY.withHour(12), null), CLIENT_ID);
 
             SpaceMetrics m = metrics();
             assertEquals(3.0, m.totalBookedHours(), 0.001);
@@ -181,7 +193,7 @@ class CrossServiceFlowTest {
             Long id = book("booker1", 9, 11, 4);
             book("booker2", 13, 14, 6);
 
-            reservationService.cancelReservation(id, "booker1");
+            reservationService.cancelReservation(id, "booker1", CLIENT_ID);
 
             SpaceMetrics m = metrics();
             assertEquals(1, m.totalReservations());
@@ -193,7 +205,7 @@ class CrossServiceFlowTest {
                           final int group) {
             return reservationService.createReservation(new ReservationRequest(
                     booker, room.getSpaceId(), DAY.withHour(from),
-                    DAY.withHour(to), group)).reservationId();
+                    DAY.withHour(to), group), CLIENT_ID).reservationId();
         }
 
         private SpaceMetrics metrics() {
@@ -234,13 +246,13 @@ class CrossServiceFlowTest {
 
             ResponseStatusException e = assertThrows(
                     ResponseStatusException.class,
-                    () -> reservationService.createReservation(request));
+                    () -> reservationService.createReservation(request, CLIENT_ID));
             assertEquals(HttpStatus.NOT_FOUND, e.getStatusCode());
 
             bookerService.registerBooker(new BookerRequest("janice", "Janice Wong"));
 
             ReservationResponse booked =
-                    reservationService.createReservation(request);
+                    reservationService.createReservation(request, CLIENT_ID);
             assertEquals("janice", booked.bookerId());
         }
 
@@ -249,7 +261,7 @@ class CrossServiceFlowTest {
             bookerService.registerBooker(new BookerRequest("janice", "Janice Wong"));
             bookerService.registerBooker(new BookerRequest("annie", "Annie Wang"));
             reservationService.createReservation(new ReservationRequest("janice",
-                    room.getSpaceId(), DAY.withHour(10), DAY.withHour(12), 2));
+                    room.getSpaceId(), DAY.withHour(10), DAY.withHour(12), 2), CLIENT_ID);
 
             assertEquals(1, reservationService.listUserReservations(
                     "janice", null, null, null, null).size());

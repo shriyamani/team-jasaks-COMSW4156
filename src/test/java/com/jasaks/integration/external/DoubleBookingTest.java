@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.jasaks.dto.ReservationRequest;
 import com.jasaks.model.Booker;
+import com.jasaks.model.Client;
 import com.jasaks.model.Place;
 import com.jasaks.model.ReservationStatus;
 import com.jasaks.model.Space;
 import com.jasaks.repository.BookerRepository;
+import com.jasaks.repository.ClientRepository;
 import com.jasaks.repository.PlaceRepository;
 import com.jasaks.repository.ReservationRepository;
 import com.jasaks.repository.SpaceRepository;
@@ -43,6 +45,9 @@ class DoubleBookingTest {
     /** Several attempts, because a race only shows when the timing lines up. */
     private static final int SLOTS = 10;
 
+    /** Registered client instance that every booking comes from. */
+    private static final String CLIENT_ID = "double-booking-client";
+
     @Autowired
     private ReservationService service;
     @Autowired
@@ -53,6 +58,8 @@ class DoubleBookingTest {
     private PlaceRepository places;
     @Autowired
     private BookerRepository bookers;
+    @Autowired
+    private ClientRepository clients;
 
     private Space room;
 
@@ -65,6 +72,7 @@ class DoubleBookingTest {
                 new BigDecimal("20.00"), new HashSet<>()));
         bookers.save(new Booker("alex", "Alex Lee"));
         bookers.save(new Booker("sam", "Sam Park"));
+        clients.save(new Client(CLIENT_ID, "Double Booking Client"));
     }
 
     @AfterEach
@@ -73,6 +81,7 @@ class DoubleBookingTest {
         spaces.deleteAll();
         bookers.deleteAll();
         places.deleteAll();
+        clients.deleteAll();
     }
 
     @Test
@@ -106,7 +115,7 @@ class DoubleBookingTest {
                 go.await();
                 try {
                     service.createReservation(new ReservationRequest(booker,
-                            room.getSpaceId(), start, start.plusHours(1), 2));
+                            room.getSpaceId(), start, start.plusHours(1), 2), CLIENT_ID);
                 } catch (RuntimeException rejected) {
                     // 409 for the loser is the correct outcome.
                 }
