@@ -370,3 +370,52 @@ describe("Two client instances", () => {
         expect(succeeded).toHaveLength(1);
     });
 });
+
+describe("Service tracks which client made each request", () => {
+    // A free window on the run's room: nothing else in this file books 13:00-14:00.
+    const slot = () => ({
+        bookerId: OTHER_BOOKER,
+        spaceId: room.spaceId,
+        startTime: at("13:00"),
+        endTime: at("14:00"),
+        groupSize: 2,
+    });
+
+    it("rejects a reservation from a client ID that was never registered", async () => {
+        // Raw fetch: the client's own apiRequest would register again and retry.
+        const response = await fetch(`${BASE}/api/reservations`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Client-ID": "not-registered",
+                ...(API_KEY ? { "X-API-Key": API_KEY } : {}),
+            },
+            body: JSON.stringify(slot()),
+        });
+        expect(response.status).toBe(401);
+        expect((await response.json()).detail).toBe("Unknown client: not-registered");
+    });
+
+    it("records which client created a reservation", async () => {
+        // Also shows the rejected request above booked nothing: the slot is still free.
+        setClientId(clientA);
+        const booked = await createReservation(slot());
+        expect(booked.createdByClientId).toBe(clientA);
+        await cancelReservation(booked.reservationId, OTHER_BOOKER);
+    });
+
+    it("registers again and retries when the saved client ID is unknown", async () => {
+        const stale = `e2e-stale-${RUN}`;
+        setClientId(stale);
+
+        const booked = await createReservation(slot());
+
+        const fresh = getClientId();
+        expect(fresh).toMatch(UUID);
+        expect(fresh).not.toBe(stale);
+        expect(booked.createdByClientId).toBe(fresh);
+
+        await cancelReservation(booked.reservationId, OTHER_BOOKER);
+        setClientId(clientA);
+    });
+});

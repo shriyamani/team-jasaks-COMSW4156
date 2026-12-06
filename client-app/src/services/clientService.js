@@ -1,8 +1,5 @@
 import { apiRequest } from "./apiClient";
-import { getClientId, setClientId } from "./clientIdentity";
-
-/** Name this client program registers under. */
-const CLIENT_NAME = "SpaceBook Web Client";
+import { CLIENT_NAME, getClientId, setClientId } from "./clientIdentity";
 
 export function registerClient(name) {
   return apiRequest("/api/clients", {

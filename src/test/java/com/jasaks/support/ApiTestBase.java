@@ -87,9 +87,18 @@ public abstract class ApiTestBase {
 
     @BeforeEach
     void registerClient() throws Exception {
-        clientId = JsonPath.read(mvc.perform(post("/api/clients")
+        clientId = registerAnotherClient("API Test Client");
+    }
+
+    /**
+     * Registers a client instance through POST /api/clients and returns the
+     * ID the service issued. Tests use it to act as a second instance.
+     */
+    protected String registerAnotherClient(final String name)
+            throws Exception {
+        return JsonPath.read(mvc.perform(post("/api/clients")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\": \"API Test Client\"}"))
+                        .content("{\"name\": \"%s\"}".formatted(name)))
                 .andReturn().getResponse().getContentAsString(),
                 "$.clientId");
     }
