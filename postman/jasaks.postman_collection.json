@@ -1998,6 +1998,10 @@
     {
       "key": "clientId",
       "value": ""
+    },
+    {
+      "key": "apiKey",
+      "value": ""
     }
   ],
   "event": [
@@ -2010,6 +2014,11 @@
           "const id = pm.collectionVariables.get(\"clientId\");",
           "if (id) {",
           "    pm.request.headers.upsert({ key: \"X-Client-ID\", value: id });",
+          "}",
+          "// The cloud service also needs the API key; leave apiKey empty locally.",
+          "const apiKey = pm.collectionVariables.get(\"apiKey\");",
+          "if (apiKey) {",
+          "    pm.request.headers.upsert({ key: \"X-API-Key\", value: apiKey });",
           "}"
         ]
       }

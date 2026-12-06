@@ -37,7 +37,8 @@ public final class CorsConfig {
                         )
                         .allowedHeaders(
                             "Content-Type",
-                            "X-Client-ID"
+                            "X-Client-ID",
+                            "X-API-Key"
                         );
             }
         };

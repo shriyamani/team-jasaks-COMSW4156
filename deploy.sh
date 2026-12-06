@@ -13,6 +13,7 @@ SQL_INSTANCE="jasaks-pg"      # Cloud SQL (PostgreSQL 17) instance
 DB_NAME="jasaks"
 DB_USER="jasaks"
 DB_SECRET="jasaks-db-password"  # Secret Manager secret holding the DB password
+API_KEY_SECRET="jasaks-api-key" # Secret Manager secret holding the API key
 RUN_SA="jasaks-run@${PROJECT_ID}.iam.gserviceaccount.com"
 
 # Every gcloud call passes the project explicitly, so this script never
@@ -39,11 +40,15 @@ g run deploy "$SERVICE" --region "$REGION" --image "$IMAGE" \
   --service-account "$RUN_SA" \
   --network default --subnet default --vpc-egress private-ranges-only \
   --set-env-vars "DB_URL=jdbc:postgresql://${DB_HOST}:5432/${DB_NAME},DB_USER=${DB_USER}" \
-  --set-secrets "DB_PASSWORD=${DB_SECRET}:latest" \
+  --set-secrets "DB_PASSWORD=${DB_SECRET}:latest,API_KEY=${API_KEY_SECRET}:latest" \
   --memory 1Gi --cpu 1 --cpu-boost \
   --min-instances 0 --max-instances 2 --quiet
 
 URL="$(g run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')"
-echo "==> Checking ${URL}/api/spaces"
-curl -fsS -o /dev/null -w "HTTP %{http_code}\n" "${URL}/api/spaces"
+# Without the API key the service should answer 401, which shows that it
+# is up and that the key check is on.
+echo "==> Checking ${URL}/api/spaces (expecting 401 without the API key)"
+CODE="$(curl -sS -o /dev/null -w "%{http_code}" "${URL}/api/spaces")"
+echo "HTTP ${CODE}"
+[ "$CODE" = "401" ]
 echo "Deployed: ${URL}"
