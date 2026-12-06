@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -909,6 +910,64 @@ class ReservationApiTest extends ApiTestBase {
                     .andExpect(status().isOk());
             search(at("14:00"), at("16:00"))
                     .andExpect(jsonPath("$[*].request.spaceId", hasItem(roomId)));
+        }
+
+        /** POST /api/reservations sent by the given client instance. */
+        private ResultActions bookAs(final String client, final String booker,
+                                     final LocalDateTime start,
+                                     final LocalDateTime end) throws Exception {
+            return mvc.perform(post("/api/reservations")
+                    .header(CLIENT_HEADER, client)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"bookerId": "%s", "spaceId": %d,
+                             "startTime": "%s", "endTime": "%s", "groupSize": 2}
+                            """.formatted(booker, room.getSpaceId(), start, end)));
+        }
+
+        /**
+         * Two registered client instances share one service: each request is
+         * recorded against the instance that sent it, and each instance sees
+         * the data the other one saved.
+         */
+        @Test
+        void twoClientInstancesAreToldApartButShareData() throws Exception {
+            String clientA = clientId;
+            String clientB = registerAnotherClient("API Test Client B");
+            assertNotEquals(clientA, clientB);
+
+            Long idA = idFrom(bookAs(clientA, "booker1", at("10:00"), at("12:00"))
+                            .andExpect(status().isCreated())
+                            .andExpect(jsonPath("$.createdByClientId")
+                                    .value(clientA)),
+                    "$.reservationId");
+
+            // B sees A's booking: an overlapping request from B is refused.
+            bookAs(clientB, "booker2", at("11:00"), at("13:00"))
+                    .andExpect(status().isConflict());
+
+            // B's own booking is recorded against B, not A.
+            bookAs(clientB, "booker2", at("12:00"), at("14:00"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.createdByClientId").value(clientB));
+
+            mvc.perform(get("/api/reservations").param("userId", "booker1"))
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].reservationId")
+                            .value(idA.intValue()))
+                    .andExpect(jsonPath("$[0].createdByClientId")
+                            .value(clientA));
+            mvc.perform(get("/api/reservations").param("userId", "booker2"))
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].createdByClientId")
+                            .value(clientB));
+
+            // A booker can switch instances: booker1 cancels from client B.
+            mvc.perform(post("/api/reservations/{id}/cancel", idA)
+                            .header(CLIENT_HEADER, clientB)
+                            .param("bookerId", "booker1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("CANCELLED"));
         }
 
         @Test
