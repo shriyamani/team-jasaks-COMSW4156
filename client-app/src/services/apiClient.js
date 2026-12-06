@@ -4,6 +4,9 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://localhost:8080"
 ).replace(/\/$/, "");
 
+// Only needed when the service was started with an API key (the cloud service).
+const API_KEY = import.meta.env.VITE_API_KEY;
+
 export async function apiRequest(endpoint, options = {}) {
   const clientId = getClientId();
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
@@ -11,6 +14,7 @@ export async function apiRequest(endpoint, options = {}) {
     headers: {
       "Content-Type": "application/json",
       ...(clientId ? { "X-Client-ID": clientId } : {}),
+      ...(API_KEY ? { "X-API-Key": API_KEY } : {}),
       ...options.headers,
     },
   });

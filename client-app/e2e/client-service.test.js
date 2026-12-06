@@ -11,6 +11,7 @@ import { registerBooker, getBooker } from "../src/services/bookerService";
 
 const BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8080")
     .replace(/\/$/, "");
+const API_KEY = import.meta.env.VITE_API_KEY;
 
 // Place 1000 comes from postman/seed.sql (there is no endpoint to create places).
 const PLACE_ID = 1000;
@@ -50,7 +51,11 @@ beforeAll(async () => {
     // Setup only: the client never creates spaces, so create a fresh room directly.
     const response = await fetch(`${BASE}/api/spaces`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Client-ID": clientA },
+        headers: {
+            "Content-Type": "application/json",
+            "X-Client-ID": clientA,
+            ...(API_KEY ? { "X-API-Key": API_KEY } : {}),
+        },
         body: JSON.stringify({
             spaceName: `E2E Room ${RUN}`,
             capacity: 6,

@@ -126,6 +126,20 @@ Many client instances can use the service at the same time (for example, two bro
 
 **Client instances vs. bookers.** A client instance is a running copy of a client program. A booker is a person who makes reservations through it. One instance can serve many bookers, and one booker can use several instances, so the two IDs are tracked separately: `bookerId` says *whose* reservation it is, `createdByClientId` says *which program instance* made it.
 
+## API Key
+
+The cloud service only answers callers that know its API key. This is separate from the client ID above: the API key says a caller is allowed to use the service, and `X-Client-ID` says which client instance it is.
+
+- Send the key in an `X-API-Key` header on every `/api/` request, including `POST /api/clients`.
+- A missing or wrong key gets `401 Unauthorized` with `"detail": "Missing or invalid API key"`. The check (`ApiKeyFilter`) runs before anything else, so no endpoint logic runs without the key.
+- The service reads the expected key from the `API_KEY` environment variable. On Cloud Run it comes from Secret Manager. The key is not in this repository; it is shared with the team directly.
+- When `API_KEY` is not set, the check is off. This is the case for local runs (`mvn spring-boot:run`) and for the test suite, so the examples below work locally without the header. To try the check locally, start the service with `API_KEY=some-value mvn spring-boot:run`.
+
+Example against the cloud service:
+```bash
+curl -H "X-API-Key: <api key>" "<service url>/api/spaces"
+```
+
 ## Endpoints
 
 The service runs on `http://localhost:8080` by default. All request and response bodies are JSON.
@@ -549,7 +563,7 @@ service.
     ```
     cd client-app && npm install
    
-    VITE_API_BASE_URL=https://jasaks-api-371247950821.us-east1.run.app npm run test:e2e
+    VITE_API_BASE_URL=https://jasaks-api-371247950821.us-east1.run.app VITE_API_KEY=<api key> npm run test:e2e
     ```
    The first request after the service has been idle can take several seconds.
 3. Stop the database when you're done, to save credits:
@@ -607,18 +621,19 @@ The service is deployed on Google Cloud. The service URL and GCP project ID are 
 
 The first request after the service has been idle takes several seconds while a new instance starts.
 
-The cloud database is loaded with `postman/seed.sql`, so place `1000` and bookers `postman-booker-1` and `postman-booker-2` exist. To run the Postman collection against the cloud instance, replace `http://localhost:8080` with the service URL.
+The cloud database is loaded with `postman/seed.sql`, so place `1000` and bookers `postman-booker-1` and `postman-booker-2` exist. To run the Postman collection against the cloud instance, replace `http://localhost:8080` with the service URL and set the collection's `apiKey` variable to the API key (see [API Key](#api-key)).
 
 ### Architecture
 
 | Piece | GCP service | Notes |
 |---|---|---|
-| Application | Cloud Run (`jasaks-api`, `us-east1`) | Runs the image built from `Dockerfile`. Scales to zero when idle, at most 2 instances. Publicly reachable; the API has no authentication. |
+| Application | Cloud Run (`jasaks-api`, `us-east1`) | Runs the image built from `Dockerfile`. Scales to zero when idle, at most 2 instances. Publicly reachable, but every request must carry the API key (see [API Key](#api-key)). |
 | Database | Cloud SQL, PostgreSQL 17 (`jasaks-pg`) | Smallest tier (`db-f1-micro`). Reached from Cloud Run over a private network address. |
 | Database password | Secret Manager (`jasaks-db-password`) | Generated at setup; never stored in the repo. |
+| API key | Secret Manager (`jasaks-api-key`) | Generated at setup; never stored in the repo. |
 | Images | Artifact Registry (`jasaks`) | Each image is tagged with the Git commit it was built from. |
 
-The application code is the same as for local runs. Cloud Run sets the `DB_URL`, `DB_USER` and `DB_PASSWORD` environment variables that `application.properties` already reads.
+The application code is the same as for local runs. Cloud Run sets the `DB_URL`, `DB_USER` and `DB_PASSWORD` environment variables that `application.properties` already reads, and the `API_KEY` variable that switches on the API key check.
 
 ### Useful commands
 
@@ -873,7 +888,9 @@ VITE_API_BASE_URL=http://localhost:8080
 Replace the URL with the deployed cloud API service URL when connecting to the cloud service. Refer to .env.example if needed. 
 ```
 VITE_API_BASE_URL=https://jasaks-api-371247950821.us-east1.run.app
+VITE_API_KEY=<api key>
 ```
+The cloud service needs the API key (see [API Key](#api-key)); leave `VITE_API_KEY` out for a local service.
 
 ##### Running the Client
 
