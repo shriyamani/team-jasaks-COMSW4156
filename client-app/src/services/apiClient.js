@@ -19,7 +19,7 @@ export async function apiRequest(endpoint, options = {}) {
     const contentType = response.headers.get("content-type") || "";
     let errorMessage = `Request failed: ${response.status}`;
 
-    if (contentType.includes("application/json")) {
+    if (contentType.includes("json")) {
       const problem = await response.json();
       errorMessage = problem.detail || problem.message || problem.title || errorMessage;
     } else {

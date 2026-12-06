@@ -508,6 +508,65 @@ These assume the seed data above (place `1`, "Butler Library", open 08:00–22:0
 | Report with a mismatched space | `placeId=1&spaceId=7` where space 7 is in place 2 | `400 Bad Request` | The space must belong to the place. |
 | List reservations with no user | `GET /api/reservations?userId=%20` | `400 Bad Request` | `userId` cannot be blank. |
 
+## End-to-End Client/Service Testing
+
+The end-to-end tests check the API features that a client program depends on: listing and searching spaces,
+making reservation bookings, listing and cancelling reservations, and two client instances using the service 
+at once. The tests run the client's own service modules (`client-app/src/services/`) against our running API
+service.
+
+### Automated Testing (`client-app/e2e/`):
+**LOCAL**:
+1. Start the service in Terminal 1.
+    ```
+    docker compose down -v
+    docker compose up -d
+   
+    mvn spring-boot:run
+    ```
+2. Load `postman/seed.sql` locally in Terminal 2.
+    ```
+    docker exec -i jasaks-postgres psql -U jasaks -d jasaks < postman/seed.sql
+    ```
+3. Install the client's dependencies and run the tests in Terminal 2:
+    ```
+    cd client-app && npm install
+   
+    npm run test:e2e
+    ```
+
+**CLOUD SERVICE** (no local service needed; the cloud database already has the seed data):
+1. Make sure the cloud database is running. This needs the `gcloud` CLI with access to the team's GCP
+   project; otherwise ask a teammate to start it.
+    ```
+    gcloud sql instances patch jasaks-pg --activation-policy=ALWAYS --project jasaks-4156-9a0bbf
+    ```
+   Starting takes a few minutes. It's ready when this shows `RUNNABLE  ALWAYS`:
+    ```
+    gcloud sql instances describe jasaks-pg --project jasaks-4156-9a0bbf --format='value(state,settings.activationPolicy)'
+    ```
+2. Install the client's dependencies and run the tests against the cloud URL:
+    ```
+    cd client-app && npm install
+   
+    VITE_API_BASE_URL=https://jasaks-api-371247950821.us-east1.run.app npm run test:e2e
+    ```
+   The first request after the service has been idle can take several seconds.
+3. Stop the database when you're done, to save credits:
+    ```
+    gcloud sql instances patch jasaks-pg --activation-policy=NEVER --project jasaks-4156-9a0bbf
+    ```
+
+Each run registers its own two client instances (`POST /api/clients`) and its own bookers
+(`POST /api/bookers`) through the client's service functions, and creates a new space named
+`E2E Room <run>` in place 1000, so no testing run ever interferes with another. The seed data
+(`postman/seed.sql`) is only needed for place 1000.
+
+**Generated results**: `reports/e2e-html/index.html`
+
+**Manual E2E Testing**: follow [client-app/e2e/CHECKLIST.md](client-app/e2e/CHECKLIST.md) and record each run in its run log. \
+*Before a manual run, clear `room_booking_client_id` and `booker_id` from the browser's Local Storage.*
+
 ## Build and Run
 
 **Prerequisites:** Java 17, [Maven](https://maven.apache.org/install.html) 3.9 or later, and [Docker Desktop](https://www.docker.com/products/docker-desktop/).
@@ -662,7 +721,6 @@ mvn checkstyle:check
 
 The latest run reports **0 violations**. The full report is committed at [`reports/checkstyle-result.xml`](reports/checkstyle-result.xml).
 
-
 ## Third-Party Code
 
 No third-party source code is copied into this repository. All libraries (Spring Boot, Hibernate, PostgreSQL and H2 drivers, JUnit, Mockito, JaCoCo, Checkstyle) are pulled in by Maven from Maven Central, as declared in `pom.xml`. The project skeleton was generated with [Spring Initializr](https://start.spring.io/).
@@ -732,12 +790,32 @@ The client communicates with the service through HTTP requests and JSON response
 
 
 #### Features
+- Sign up as a new booker (**Register Booker**) or sign in with an existing Booker ID (**Save User**).
 - Browse and search available spaces
 - Filter spaces by place, time, capacity, and amenities
 - Create room reservations
-- View and modify existing reservations.
+- View your reservations.
 - Cancel reservations and view refund information.
 - View personal usage: total spending, booked hours, upcoming bookings, and past booking
+
+#### What the client does on its own
+
+- When a place ID is typed in the search box, the ID is resolved to the place's name before searching
+- Computes each booker's usage summary (total spending, booked hours, upcoming and past bookings) from their reservations
+
+#### Client registration and bookers
+
+On first start, each copy of the client registers itself with `POST /api/clients` and saves the
+`clientId` it receives in the browser's Local Storage. Every later request sends that ID in the
+`X-Client-ID` header, which is how the service tells client instances apart. A different browser or
+computer registers separately and gets its own ID.
+
+Bookers are separate from client instances: one client instance can be used by many bookers, and one
+booker can use several instances. New bookers sign up with **Register Booker** (`POST /api/bookers`);
+existing bookers sign in with **Save User**, which checks the ID with `GET /api/bookers/{bookerId}`.
+
+If you used an earlier version of the client, delete `room_booking_client_id` and `booker_id` from
+Local Storage once, then reload.
 
 #### Technology Stack
 - React
@@ -764,7 +842,10 @@ Create a .env file in the client-app directory and set service URL. Ex:
 ```
 VITE_API_BASE_URL=http://localhost:8080
 ```
-Replace the URL with the deployed cloud API service URL when connecting to the cloud service. Refer to .env.example if needed.
+Replace the URL with the deployed cloud API service URL when connecting to the cloud service. Refer to .env.example if needed. 
+```
+VITE_API_BASE_URL=https://jasaks-api-371247950821.us-east1.run.app
+```
 
 ##### Running the Client
 
