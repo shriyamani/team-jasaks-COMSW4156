@@ -734,7 +734,7 @@ All of these come from `spring-boot-starter-test` in `pom.xml`. Tests run agains
 | External integration (`@Tag("external")`) | `src/test/java/com/jasaks/integration/external/` | PostgreSQL repository queries and concurrency tests using Testcontainers |
 
 Equivalence partitions and test mappings are documented in:
-- [`UnitTestsDocumentation.md`](UnitTestsDocumentation.md) (service unit tests)
+- [`UNIT_TESTS.md`](UNIT_TESTS.md) (service unit tests)
 - [`API_TESTS.md`](API_TESTS.md) (API endpoints, multiple clients, and persistent data)
 - [`CLASS_TESTS.md`](CLASS_TESTS.md) (class, internal integration, and external integration tests)
 
