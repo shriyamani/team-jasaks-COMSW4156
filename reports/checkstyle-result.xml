@@ -8,6 +8,8 @@
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/SpaceResponse.java">
 </file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/ClientRequest.java">
+</file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/SpaceReportResponse.java">
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/SpaceRequest.java">
@@ -16,11 +18,19 @@
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/ReservationResponse.java">
 </file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/BookerResponse.java">
+</file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/ReservationUpdateRequest.java">
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/CancellationResponse.java">
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/package-info.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/BookerRequest.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/dto/ClientResponse.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/repository/ClientRepository.java">
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/repository/ReservationRepository.java">
 </file>
@@ -32,13 +42,27 @@
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/repository/package-info.java">
 </file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/config/package-info.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/config/CorsConfig.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/controller/ClientController.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/controller/ApiKeyFilter.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/controller/ClientRequestLoggingFilter.java">
+</file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/controller/ReservationController.java">
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/controller/SpaceController.java">
 </file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/controller/BookerController.java">
+</file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/controller/ReportController.java">
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/controller/package-info.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/model/Client.java">
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/model/Reservation.java">
 </file>
@@ -56,7 +80,11 @@
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/service/ReportService.java">
 </file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/service/ClientService.java">
+</file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/service/ReservationService.java">
+</file>
+<file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/service/BookerService.java">
 </file>
 <file name="/Users/shriyamani/COMSW4156/team-jasaks-COMSW4156/src/main/java/com/jasaks/service/SpaceService.java">
 </file>

@@ -154,6 +154,9 @@ Search's 24-hour limit can only be reached at a place open all day, so the durat
 | overlap             | overlaps an active booking                  | I    | 409                              | `ReservationApiTest.CreateReservation.rejectsAnOverlappingReservation`                                                                                    |
 | overlap             | overlaps only a cancelled booking           | V    | 201                              | `ReservationApiTest.CreateReservationBoundaries.acceptsASlotFreedByACancellation`                                                                         |
 | body / Content-Type | malformed JSON / not JSON                   | I    | 400 / 415                        | `ReservationApiTest.CreateReservationBoundaries.rejectsMalformedJson`, `ReservationApiTest.CreateReservationBoundaries.rejectsNonJson`                    |
+| X-Client-ID header | a registered client ID | V | success; the response's `createdByClientId` is that ID (create) | `ReservationApiTest.CreateReservation.createsAConfirmedReservationWithAPrice` |
+| X-Client-ID header | missing | I | 400 | `ReservationApiTest.CreateReservation.rejectsARequestWithoutAClientId` |
+| X-Client-ID header | never registered (`not-registered`) | I | 401, `detail` "Unknown client: not-registered" | `ReservationApiTest.CreateReservation.rejectsAnUnregisteredClientId` |
 
 ### E9 `PATCH /api/reservations/{reservationId}` (class: `ReservationApiTest.ModifyReservation`)
 
@@ -177,6 +180,9 @@ Search's 24-hour limit can only be reached at a place open all day, so the durat
 | spaceId       | another space too small for the group | I    | 400                              | `ReservationApiTest.ModifyReservationBoundaries.rejectsAMoveToASpaceTooSmall`                                 |
 | spaceId       | doesn't exist                         | I    | 404                              | `ReservationApiTest.ModifyReservationBoundaries.rejectsAnUnknownSpace`                                        |
 | end vs start  | end equal to start                    | I, B | 400                              | `ReservationApiTest.ModifyReservationBoundaries.rejectsEndEqualToStart`                                       |
+| X-Client-ID header | a registered client ID | V | success; the response's `createdByClientId` is that ID (create) | `ReservationApiTest.ModifyReservation` tests send it through the shared helpers |
+| X-Client-ID header | missing | I | 400 | `ReservationApiTest.ModifyReservation.rejectsARequestWithoutAClientId` |
+| X-Client-ID header | never registered (`not-registered`) | I | 401, `detail` "Unknown client: not-registered" | `ReservationApiTest.ModifyReservation.rejectsAnUnregisteredClientId` |
 
 ### E10 `POST /api/reservations/{id}/cancel` (class: `ReservationControllerTests` and `ReservationApiTest.CancelReservation`)
 
@@ -195,6 +201,9 @@ Search's 24-hour limit can only be reached at a place open all day, so the durat
 | refundPercent    | 0                                      | V, B | 200, refund 0.00                      | `ReservationApiTest.CancelReservation.refundsNothingAtZeroPercent`                                                |
 | refundPercent    | 100                                    | V, B | 200, full price                       | `ReservationApiTest.CancelReservation.refundsEverythingAtOneHundredPercent`                                       |
 | after cancelling | GET the user's list                    | V    | status CANCELLED, slot bookable again | `ReservationApiTest.CancelReservation.aCancelledBookingFreesItsSlot`                                              |
+| X-Client-ID header | a registered client ID | V | success; the response's `createdByClientId` is that ID (create) | `ReservationApiTest.CancelReservation` tests send it through the shared helpers |
+| X-Client-ID header | missing | I | 400 | `ReservationApiTest.CancelReservation.rejectsARequestWithoutAClientId` |
+| X-Client-ID header | never registered (`not-registered`) | I | 401, `detail` "Unknown client: not-registered" | `ReservationApiTest.CancelReservation.rejectsAnUnregisteredClientId` |
 
 ### E11 `GET /api/reports/spaces` (class: `ReportControllerTests` and `ReportApiTest`)
 
@@ -268,7 +277,7 @@ name: required, 1 to 100 characters. The server generates clientId (a UUID) and 
 
 ## Multiple clients and persistent data
 
-**Multiple clients** means several users (bookers) using the API at once or one after another, each seeing the right data. **Persistent data** means what one request saves is there for the next request, and survives the service restarting.
+**Multiple clients** means several client instances (each registered through `POST /api/clients` and sending its own `X-Client-ID`) and several users (bookers) using the API at once or one after another, each seeing the right data. **Persistent data** means what one request saves is there for the next request, and survives the service restarting.
 
 | Test                                                                          | Aspect                         | What it shows                                                                                                                                   | Status                                               |
 |-------------------------------------------------------------------------------|--------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------|
@@ -280,6 +289,8 @@ name: required, 1 to 100 characters. The server generates clientId (a UUID) and 
 | `BookerApiTest.RegisterBooker.rejectsATakenBookerIdAndKeepsTheOriginal`       | Multiple clients               | One client can't take, or overwrite, a bookerId another client registered                                                                       | Written                                              |
 | `BookerApiTest.RegisterBooker.aRegisteredBookerCanBookASpace`                 | Persistence                    | A booker registered by one request can book in the next                                                                                         | Written                                              |
 | `ClientApiTest.twoClientsWithTheSameNameGetDifferentIds`                      | Multiple clients               | Each client app gets its own id, even with the same name                                                                                        | Written                                              |
+| `ReservationApiTest.BookingLifecycle.twoClientInstancesAreToldApartButShareData` | Multiple clients + persistence | Two registered client instances: each booking records the instance that made it (`createdByClientId`); B's overlapping request is refused because A's booking is saved; a booker can cancel from a different instance | Written |
+| `WebLayerIntegrationTest.ErrorResponses.unauthorized`                         | Multiple clients               | A request from an unregistered client instance is refused with a 401 problem-details response                                                  | Written |
 
 ## Running in CI
 
