@@ -836,6 +836,7 @@ The first run found 4 violations, which we fixed. The run after the fixes finds 
 |---|---|
 | [`reports/static-analysis/pmd-before-2026-12-01.html`](reports/static-analysis/pmd-before-2026-12-01.html) | 4 |
 | [`reports/static-analysis/pmd-after-2026-12-01.html`](reports/static-analysis/pmd-after-2026-12-01.html) | 0 |
+| [`reports/static-analysis/pmd-final-2026-12-07.html`](reports/static-analysis/pmd-final-2026-12-07.html) (rerun on the final code) | 0 |
 
 Those 4 were low-level issues rather than real bugs, so we also tried the stricter `design`, `multithreading` and `security` rule sets. That run ([`pmd-stricter-rules-attempt-2026-12-01.html`](reports/static-analysis/pmd-stricter-rules-attempt-2026-12-01.html)) reported 58 violations, but none were bugs: most were "Law of Demeter" warnings on getter chains, plus complexity and "data class" warnings on our entities. We left those rule sets out of the build for that reason.
 
@@ -847,7 +848,7 @@ Since PMD did not find real bugs, we also ran an **AI code review** (Claude Code
 | `GET /api/spaces/search` returned 500 when two places had the same name | Place names are now unique in the database (changed in #45) |
 | A cancellation at the refund deadline could return a refund with a "No refund" explanation | The current time is read once per cancellation |
 
-The review reports are [`ai-review-before-2026-12-01.md`](reports/static-analysis/ai-review-before-2026-12-01.md) and [`ai-review-after-2026-12-05.md`](reports/static-analysis/ai-review-after-2026-12-05.md).
+The review reports are [`ai-review-before-2026-12-01.md`](reports/static-analysis/ai-review-before-2026-12-01.md) and [`ai-review-after-2026-12-05.md`](reports/static-analysis/ai-review-after-2026-12-05.md). We reran the review on the final code ([`ai-review-final-2026-12-07.md`](reports/static-analysis/ai-review-final-2026-12-07.md)); it found no new bugs and lists the known issues we left as they are.
 
 ## Third-Party Code
 
