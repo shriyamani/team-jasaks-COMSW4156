@@ -699,6 +699,21 @@ Every push triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on `u
 3. `./mvnw -B pmd:pmd pmd:check` — runs PMD static analysis (`bestpractices`, `errorprone`, `performance`) and fails on any violation.
 4. Uploads `target/site/jacoco/` and `target/reports/pmd.html` as workflow artifacts.
 
+**To build and test through CI:** push any branch (or open a pull request) and open the run under the repository's **Actions** tab. Each step's log is shown there, and the JaCoCo and PMD reports can be downloaded from the run's **Artifacts** section.
+
+#### CI report for the tagged release
+
+[`reports/ci/run-57/`](reports/ci/run-57/) is the CI run for the final code: run **#57** on commit `eaf0c4d` (`main`). Tag `v2.0` differs from that commit only in `reports/` and `README.md`.
+
+| File | Contents |
+|---|---|
+| [`ci-summary.png`](reports/ci/run-57/ci-summary.png) | Screenshot of the run with every step passing |
+| [`ci-full-log.txt`](reports/ci/run-57/ci-full-log.txt) | Full log of the CI job |
+| [`tests.txt`](reports/ci/run-57/tests.txt) | Test step: **504 tests, 0 failures, 0 errors** |
+| [`checkstyle.txt`](reports/ci/run-57/checkstyle.txt) | Checkstyle step: **0 violations** |
+| [`pmd.txt`](reports/ci/run-57/pmd.txt) and [`pmd/pmd.html`](reports/ci/run-57/pmd/pmd.html) | PMD step and report: **no problems found** |
+| [`jacoco/jacoco.csv`](reports/ci/run-57/jacoco/jacoco.csv) | JaCoCo coverage from CI: **90.8% branch coverage** |
+
 ## Cloud Deployment (GCP)
 
 The service is deployed on Google Cloud. The service URL and GCP project ID are shared with the team directly rather than published here.
@@ -803,7 +818,7 @@ open target/site/jacoco/index.html
 
 Current results (**504 tests, 0 failures**): **90.83% branch coverage** (198/218 branches) and **98.48% instruction coverage** (2722/2764 instructions) across 35 classes.
 
-The raw JaCoCo report from the latest run, with coverage counts for every class, is committed at [`reports/jacoco.csv`](reports/jacoco.csv).
+The raw JaCoCo report from the latest run, with coverage counts for every class, is committed at [`reports/jacoco.csv`](reports/jacoco.csv). The same numbers from the CI run for the tagged release are in [`reports/ci/run-57/jacoco/jacoco.csv`](reports/ci/run-57/jacoco/jacoco.csv) (see [CI report for the tagged release](#ci-report-for-the-tagged-release)).
 
 ![Test run: 504 tests, 0 failures](reports/tests-passing.png)
 
@@ -951,8 +966,8 @@ checkstyle and test reports, and refine the endpoints logic.
 - src/test/java/com/jasaks/service 
 - src/test/java/com/jasaks/controller 
 - postman/
-- reports/static_analysis/ai-review-before-2026-12-01.md 
-- reports/static_analysis/ai-review-after-2026-12-05.md
+- reports/static-analysis/ai-review-before-2026-12-01.md 
+- reports/static-analysis/ai-review-after-2026-12-05.md
 - client-app/e2e
 - client-app/src
 - API_TESTS.md
