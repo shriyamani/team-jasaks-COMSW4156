@@ -863,6 +863,7 @@ The project skeleton was generated with [Spring Initializr](https://start.spring
 Tasks for each team member are tracked in GitHub Projects: https://github.com/users/shriyamani/projects/3
 
 ## AI Documentation
+### Iteration 1:
 #### 1. Free CLI AI Tool OpenCode: https://opencode.ai/
 
 **Usage:** Used to fill in javadoc comments so that the checkstyle run would come back clean
@@ -899,6 +900,46 @@ Tasks for each team member are tracked in GitHub Projects: https://github.com/us
 checkstyle and test reports, and refine the endpoints logic.
   - ~36,000 tokens
 
+
+### Iteration 2:
+#### 1. Gemini 4 Hydrogen (Student Subscription) within VS Code
+**Usage**: Designed and implemented the booker registration and lookup endpoints (POST /api/bookers, GET /api/bookers/{bookerId}) and the client registration endpoint (POST /api/clients), including DTOs, input validation, controller tests, and documentation updates. Wrote JavaDoc comments. \
+- **Prompt**: Add endpoints to register a new booker (POST /api/bookers) and look up a booker by ID (GET /api/bookers/{bookerId}). Validate the inputs, return 409 Conflict if the booker ID already exists, and add controller tests and JavaDoc comments. 
+  - ~11,200 tokens
+- **Prompt**: Add a POST /api/clients endpoint so each client instance can register with a name and get back a generated clientId UUID. Include the entity, repository, service, tests, and JavaDoc comments.
+  - ~7,400 tokens
+- **Prompt**: Update README.md and the test docs to match the current endpoints, CI setup, and coverage report.
+  - ~5,500 tokens
+
+
+#### 2. Claude Pro
+**Session Tokens: ~90k** 
+- **Prompt 1**: Add unit tests for services.Document unit tests in unit tests documentation.
+- **Prompt 2**: Update unit tests to reflect new Services.
+- **Prompt 3**: Update unit tests documentation to reflect new Services.
+
+**Session Token: ~120k**
+- **Prompt 1**: Based on the given README.txt, list the needed class tests and integration tests both internal and external
+- **Prompt 2**: Based on the given endpoints listed in README.txt, list the needed API tests for each endpoint based on its equivalence partitions
+
+**Session Token: ~100k**
+- **Prompt 1**: Based on this service’s endpoints, how would I set up a React client application that uses this API?
+- **Prompt 2**: Based on this client code, how would I modify it to have a more user friendly UI?
+
+
+#### 3. Claude Code (Opus 5.5)
+**Usage**: Implement end-to-end tests where the newly created client exercises the functionality of our API service, both automatically using Vitest as well as manually with a checklist for users.
+- **Prompt**: Review the client application located in the client-app directory. Design end-to-end service tests for the client to exercise our API’s functionality comprehensively.
+  - Tokens: ~180,000
+- **Prompt**: Review the Vitest end to end test failure and make the fix leading to the stray failing test. Explain exactly what caused this error.
+  - Tokens: ~150,000
+- **Prompt**: Modify all the existing tests in the codebase such that the API service uses the new client registration endpoint and tracks client instances
+  - Tokens: ~200,000
+- **Prompt**: Fill any testing gaps both in end to end tests as well as in class, unit, integration and API tests.
+  - Tokens: ~130,000
+- **Prompt**: Fill in any documentation gaps: add any missing information or remove stale, outdated information from all documentation files
+  - Tokens: ~150,000
+  
 **Files that contain AI-generated elements:**
 
 - src/main/java/com/jasaks/model 
@@ -909,6 +950,13 @@ checkstyle and test reports, and refine the endpoints logic.
 - src/test/java/com/jasaks/service 
 - src/test/java/com/jasaks/controller 
 - postman/
+- reports/static_analysis/ai-review-before-2026-12-01.md 
+- reports/static_analysis/ai-review-after-2026-12-05.md
+- client-app/e2e
+- client-app/src
+- API_TESTS.md
+- CLASS_TESTS.md
+- UNIT_TESTS.md
 - README.md
 
 
