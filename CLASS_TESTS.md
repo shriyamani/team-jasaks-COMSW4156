@@ -94,7 +94,7 @@ Class tests swap the repositories for in-memory stand-ins. Integration tests put
 | Kind     | Tag                   | Runs on                                                                                    | Files                                               | Tests |
 |----------|-----------------------|--------------------------------------------------------------------------------------------|-----------------------------------------------------|-------|
 | Internal | `@Tag("integration")` | H2, in a transaction that is rolled back                                                   | 3 files, 10 nested classes                          | 33    |
-| External | `@Tag("external")`    | Postgres 16 in Docker (Testcontainers), plus the config files and the JVM's time zone data | 5 files, plus the existing `JasaksApplicationTests` | 55    |
+| External | `@Tag("external")`    | Postgres 16 in Docker (Testcontainers)                                                     | 4 files, plus the existing `JasaksApplicationTests` | 53    |
 
 ```
 mvn test -Dgroups=integration   # internal only
@@ -258,24 +258,4 @@ Not `@Transactional`: each thread must commit for real, so each test deletes wha
 |------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
 | `DoubleBookingTest.onlyOneOfTwoSimultaneousBookingsSucceeds`                             | Ten times, two threads book the same slot at once; each slot ends with exactly one CONFIRMED booking.                          |
 | `ConcurrentRegistrationTest.oneOfTwoSimultaneousRegistrationsWinsAndTheOtherIsAConflict` | Ten times, two threads register the same booker id at once; one gets the booker, the other 409 (never 500), and one row exists |
-
-### EnvironmentTest
-
-What the service reads from the machine, not from its own code or database.
-
-**`ConfigurationFiles`**: the application.properties files and environment variables
-
-| Test                                                        | What it checks                                                                                                            |
-|-------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
-| `problemDetailsAreOnInTheTestContext`                       | `spring.mvc.problemdetails.enabled` is true while tests run                                                               |
-| `theTestFileKeepsTheProductionSettingsTheCodeDependsOn`     | The test properties file has the same ProblemDetail setting as the main one, since it replaces the main file during tests |
-| `productionDatabaseDefaultsApplyWhenNoVariablesAreSet`      | With no variables, the URL is `jdbc:postgresql://localhost:5433/jasaks` and the user `jasaks`                             |
-| `environmentVariablesOverrideTheProductionDatabaseSettings` | `DB_URL`, `DB_USER` and `DB_PASSWORD` win over the defaults                                                               |
-
-**`TimeZoneDatabase`**: `ReservationService` + the JVM's `ZoneId` data
-
-| Test                                                | What it checks                                                                                                         |
-|-----------------------------------------------------|------------------------------------------------------------------------------------------------------------------------|
-| `theSameStartTimeIsFutureInOneZoneAndPastInAnother` | A start an hour from now in Honolulu can be cancelled there, but the same clock time in Tokyo has already passed (409) |
-| `anUnknownZoneIdIsRefusedWhenThePlaceIsCreated`     | "Mars/Olympus_Mons" is refused when the place is built, with "Unknown time zone: Mars/Olympus_Mons"                    |
 

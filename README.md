@@ -166,6 +166,9 @@ The service runs on `http://localhost:8080` by default. All request and response
 | 9 | `GET` | `/api/reports/spaces` | [Space utilization report](#9-space-utilization-report) |
 | 10 | `POST` | `/api/reservations` | [Create reservation](#10-create-reservation) |
 | 11 | `PATCH` | `/api/reservations/{reservationId}` | [Modify reservation](#11-modify-reservation) |
+| 12 | `GET` | `/api/bookers/{bookerId}` | [Get booker by ID](#12-get-booker-by-id) |
+| 13 | `POST` | `/api/bookers` | [Register booker](#13-register-booker) |
+| 14 | `POST` | `/api/clients` | [Register client](#14-register-client) |
 
 ---
 
@@ -422,9 +425,66 @@ GET /api/reports/spaces?placeId=1&startDate=2026-12-01T00:00&endDate=2026-12-08T
     - `409 Conflict`: The reservation has been cancelled, or has already started, or the new window overlaps another non-cancelled reservation on that space.
     - `422 Unprocessable Content`: The resulting `startTime` is in the past, or the resulting window falls outside the place's operating hours or spans more than one calendar day.
 
+---
+
+### 12. Get Booker by ID
+
+**Endpoint:** `GET /api/bookers/{bookerId}`
+
+- **Input:**
+    - Path parameter: `bookerId` (String, case-sensitive)
+- **Side effect:** None. The operation is read-only.
+- **Output:** JSON `BookerResponse` object containing `bookerId` and `name`.
+- **Status codes:**
+    - `200 OK`: Booker exists and is returned.
+    - `404 Not Found`: No booker exists with the specified ID.
+
+---
+
+### 13. Register Booker
+
+**Endpoint:** `POST /api/bookers`
+
+- **Input:** JSON request body (`BookerRequest`). Example:
+  ```json
+  {
+    "bookerId": "B123",
+    "name": "Alex Lee"
+  }
+  ```
+    - `bookerId`: required, non-blank, max 64 characters, matching `[A-Za-z0-9._-]+`
+    - `name`: required, non-blank, max 100 characters
+- **Side effects:** Inserts a new booker row in the `bookers` table.
+- **Output:** The created `BookerResponse` (`bookerId` and `name`).
+- **Status codes:**
+    - `201 Created`: Booker successfully registered.
+    - `400 Bad Request`: Missing, blank, over-length, or invalidly formatted `bookerId` or `name`, or malformed JSON.
+    - `409 Conflict`: A booker with the same `bookerId` already exists.
+    - `415 Unsupported Media Type`: Request `Content-Type` is not `application/json`.
+
+---
+
+### 14. Register Client
+
+**Endpoint:** `POST /api/clients`
+
+- **Input:** JSON request body (`ClientRequest`). Example:
+  ```json
+  {
+    "name": "SpaceBook Web Client"
+  }
+  ```
+    - `name`: required, non-blank, max 100 characters
+- **Side effects:** Generates a UUID `clientId` and `createdAt` timestamp and inserts a new client row in the `clients` table.
+- **Output:** JSON `ClientResponse` containing `clientId`, `name`, and `createdAt`.
+- **Status codes:**
+    - `201 Created`: Client instance successfully registered.
+    - `400 Bad Request`: Missing, blank, or over-length `name`, or malformed JSON.
+    - `415 Unsupported Media Type`: Request `Content-Type` is not `application/json`.
+
 ## Required Order of Calls
 
-1. **Places and Bookers must exist first.** The API has no endpoints for creating places or bookers in this iteration, so add them straight into the database before calling anything else (see [Seeding test data](#seeding-test-data)).
+1. **Places must exist first.** The API has no endpoint for creating places in this iteration, so add them straight into the database before calling anything else (see [Seeding test data](#seeding-test-data)). Bookers can either be seeded or registered via `POST /api/bookers`.
 2. **Create a space before using it.** Search, Create Reservation and the report all need a space to exist. `POST /api/spaces` must come before any reservation on that space.
 3. **Register a client before changing reservations.** Call `POST /api/clients` once per client instance and send the returned `clientId` as `X-Client-ID` on create, modify and cancel.
 4. **Create a reservation before modifying or cancelling it.** `PATCH /api/reservations/{id}` and `POST /api/reservations/{id}/cancel` need the `reservationId` returned by `POST /api/reservations`.
@@ -576,8 +636,6 @@ Each run registers its own two client instances (`POST /api/clients`) and its ow
 `E2E Room <run>` in place 1000, so no testing run ever interferes with another. The seed data
 (`postman/seed.sql`) is only needed for place 1000.
 
-**Generated results**: `reports/e2e-html/index.html`
-
 **Manual E2E Testing**: follow [client-app/e2e/CHECKLIST.md](client-app/e2e/CHECKLIST.md) and record each run in its run log. \
 *Before a manual run, clear `room_booking_client_id` and `booker_id` from the browser's Local Storage.*
 
@@ -607,13 +665,22 @@ Each run registers its own two client instances (`POST /api/clients`) and its ow
 
 | File | Purpose |
 |---|---|
-| `pom.xml` | Maven build: dependencies, JaCoCo and Checkstyle plugin configuration |
+| `pom.xml` | Maven build: dependencies, JaCoCo, Checkstyle, and PMD plugin configuration |
+| `.github/workflows/ci.yml` | GitHub Actions CI workflow (runs tests, Checkstyle, and PMD on every push) |
 | `src/main/resources/application.properties` | Runtime config (PostgreSQL connection, JPA settings) |
 | `src/test/resources/application.properties` | Test config (H2 in-memory database) |
 | `docker-compose.yaml` | Local PostgreSQL container |
 | `checkstyle.xml` | Checkstyle ruleset |
 | `Dockerfile` | Container image for the cloud deployment |
 | `deploy.sh` | Builds and deploys the service to Google Cloud |
+
+### Continuous Integration (CI)
+
+Every push triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on `ubuntu-latest` with JDK 17:
+1. `./mvnw -B clean test` — runs the full test suite (unit, API/controller, class, internal integration, and Testcontainers external integration tests) and generates the JaCoCo coverage report.
+2. `./mvnw -B checkstyle:check` — enforces `checkstyle.xml` across main and test sources.
+3. `./mvnw -B pmd:pmd pmd:check` — runs PMD static analysis (`bestpractices`, `errorprone`, `performance`) and fails on any violation.
+4. Uploads `target/site/jacoco/` and `target/reports/pmd.html` as workflow artifacts.
 
 ## Cloud Deployment (GCP)
 
@@ -658,17 +725,18 @@ The application code is the same as for local runs. Cloud Run sets the `DB_URL`,
 
 All of these come from `spring-boot-starter-test` in `pom.xml`. Tests run against H2, configured in `src/test/resources/application.properties`, so Docker is not needed for testing.
 
-| Test class | What it covers |
-|---|---|
-| `src/test/java/com/jasaks/service/ReservationServiceTest.java` | Reservation service logic (list, create, modify, cancel, refunds) with mocked repositories |
-| `src/test/java/com/jasaks/service/ReportServiceTest.java` | Report metric calculations and validation with mocked repositories |
-| `src/test/java/com/jasaks/service/SpaceServiceTest.java` | Space CRUD and search validation with mocked repositories |
-| `src/test/java/com/jasaks/controller/SpaceControllerTests.java` | Space CRUD and search endpoints |
-| `src/test/java/com/jasaks/controller/CreateReservationApiTest.java` | Create Reservation endpoint |
-| `src/test/java/com/jasaks/controller/ModifyReservationApiTest.java` | Modify Reservation endpoint |
+| Test suite | Location | What it covers |
+|---|---|---|
+| Service unit tests | `src/test/java/com/jasaks/service/*ServiceTest.java` | Unit tests with Mockito mocks for `ReservationService`, `ReportService`, `SpaceService`, `BookerService`, and `ClientService` |
+| Controller & API tests | `src/test/java/com/jasaks/controller/` | Endpoint, filter, and boundary tests (`Space*`, `Reservation*`, `Report*`, `Booker*`, `Client*`, `ApiKeyFilterTests`, `ClientRequestLoggingFilterTests`) |
+| Class tests (`@Tag("class")`) | `src/test/java/com/jasaks/model/*ClassTest.java`, `src/test/java/com/jasaks/service/*ClassTest.java` | Multi-unit class lifecycle and state tests using in-memory repositories |
+| Internal integration (`@Tag("integration")`) | `src/test/java/com/jasaks/integration/internal/` | Cross-service flows, service-repository queries, and MVC/ProblemDetail serialization on H2 |
+| External integration (`@Tag("external")`) | `src/test/java/com/jasaks/integration/external/` | PostgreSQL repository queries and concurrency tests using Testcontainers |
 
-The equivalence partitions covered by these service unit tests are documented
-in [`UnitTestsDocumentation.md`](UnitTestsDocumentation.md).
+Equivalence partitions and test mappings are documented in:
+- [`UnitTestsDocumentation.md`](UnitTestsDocumentation.md) (service unit tests)
+- [`API_TESTS.md`](API_TESTS.md) (API endpoints, multiple clients, and persistent data)
+- [`CLASS_TESTS.md`](CLASS_TESTS.md) (class, internal integration, and external integration tests)
 
 **Run all tests (push-button), from the root directory:**
 ```bash
@@ -683,7 +751,6 @@ API tests use **Postman**, and run from the command line with **Newman** (Postma
 |---|---|
 | `postman/jasaks.postman_collection.json` | Postman collection: 43 requests with 63 assertions covering all 11 endpoints, including their error codes |
 | `postman/seed.sql` | Test place and bookers the collection depends on |
-| `reports/api-tests.txt` | Output of the latest run: 43 requests, 63 assertions, 0 failures |
 
 The requests are grouped into folders by endpoint and must run in order, because later requests reuse IDs saved by earlier ones (e.g. `spaceId`, `reservationId`). Each run creates a new space, so the collection can be run repeatedly against the same database.
 
@@ -716,11 +783,8 @@ Run from the root of the repository
 mvn clean test
 open target/site/jacoco/index.html
 ```
-![Test run: 59 tests, 0 failures](reports/tests-passing.png)
 
-Current results: **74% branch coverage** and 93% instruction coverage.
-
-![JaCoCo coverage summary: 74% branch coverage](reports/coverage.png)
+Current results (**504 tests, 0 failures**): **90.83% branch coverage** (198/218 branches) and **98.48% instruction coverage** (2722/2764 instructions) across 35 classes.
 
 The raw JaCoCo report from the latest run, with coverage counts for every class, is committed at [`reports/jacoco.csv`](reports/jacoco.csv).
 
@@ -790,7 +854,7 @@ Tasks for each team member are tracked in GitHub Projects: https://github.com/us
 - **Prompt:** Implement GET /api/reports/spaces. Inputs are required placeId, startDate, and endDate, with an optional spaceId. Calculate the following metrics for each space in the place: total reservations, total booked hours, average duration, space utilization percentage, peak booking hour, peak booking date, average group size, average capacity used percentage, and total revenue. Throw appropriate errors. In the chat window, output a sample response payload. Include JavaDoc comments.
     - ~13,800 tokens
 
-#### 2. Claude Code Opus 5.5 (Medium)
+#### 3. Claude Code Opus 5.5 (Medium)
 
 **Usage:** Helped to design and implement the database setup and data model configuration (entity and repository construction)
 

@@ -129,7 +129,7 @@ from the latest `main` branch!). Only one person does A2 (creates the room) and 
 | C3 | **B:** Use the same inputs from C2 to search the same 4:00–5:00 PM window | Space is **not** listed on B (B sees A's booking through the service) | |
 | C4 | **B:** Use the same inputs from C2, but change **Start** to 5:00 PM and **End** to 6:00 PM <br/>→ Select the Space → Change **Start** to **4:30 PM** → Click **Confirm Reservation** | B gets **"Space is already reserved for part of that period"** | |
 | C5 | **B:** Go to tab **My Reservations** → Click **Load My Reservations** | B does **not** see A's reservation M | |
-| C6 | **A and B:** both use the same inputs from C2, but change **Start** to 7:00 PM and **End** to 8:00PM → Click **Select Space** on the Space → Count down together and both click **Confirm Reservation** at the same time | **Exactly one** laptop gets "Reservation created successfully!"; the other gets the "already reserved" error. Two successes means a double booking, which is a bug! (Locking gets rid of this book) | |
+| C6 | **A and B:** both use the same inputs from C2, but change **Start** to 7:00 PM and **End** to 8:00PM → Click **Select Space** on the Space → Count down together and both click **Confirm Reservation** at the same time | **Exactly one** laptop gets "Reservation created successfully!"; the other gets the "already reserved" error. Two successes means a double booking, which is a bug! (Locking gets rid of this bug) | |
 
 Check C6 with the service (one confirmed booking at 19:00 means pass):
 ```bash
