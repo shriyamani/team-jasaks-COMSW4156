@@ -1,0 +1,27 @@
+﻿2026-12-07T22:53:09.8110722Z ##[group]Run ./mvnw -B checkstyle:check
+2026-12-07T22:53:09.8111039Z [36;1m./mvnw -B checkstyle:check[0m
+2026-12-07T22:53:09.8141616Z shell: /usr/bin/bash -e {0}
+2026-12-07T22:53:09.8141837Z env:
+2026-12-07T22:53:09.8142091Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-07T22:53:09.8142498Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-07T22:53:09.8142906Z ##[endgroup]
+2026-12-07T22:53:10.8941340Z [INFO] Scanning for projects...
+2026-12-07T22:53:11.0218270Z [INFO] Loaded 24796 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+2026-12-07T22:53:11.2385964Z [INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+2026-12-07T22:53:11.2609815Z [INFO] 
+2026-12-07T22:53:11.2610846Z [INFO] -------------------------< com.jasaks:jasaks >--------------------------
+2026-12-07T22:53:11.2611691Z [INFO] Building  0.0.1-SNAPSHOT
+2026-12-07T22:53:11.2612211Z [INFO]   from pom.xml
+2026-12-07T22:53:11.2613212Z [INFO] --------------------------------[ jar ]---------------------------------
+2026-12-07T22:53:11.2655416Z [INFO] 
+2026-12-07T22:53:11.2664006Z [INFO] --- checkstyle:3.3.1:check (default-cli) @ jasaks ---
+2026-12-07T22:53:12.1615837Z [WARNING] Could not transfer metadata /.meta/prefixes.txt from/to jvnet-nexus-releases (https://maven.java.net/content/repositories/releases/): (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+2026-12-07T22:53:13.7862732Z [INFO] Starting audit...
+2026-12-07T22:53:13.7863624Z Audit done.
+2026-12-07T22:53:13.7951787Z [INFO] You have 0 Checkstyle violations.
+2026-12-07T22:53:13.7953795Z [INFO] ------------------------------------------------------------------------
+2026-12-07T22:53:13.7954367Z [INFO] BUILD SUCCESS
+2026-12-07T22:53:13.7954814Z [INFO] ------------------------------------------------------------------------
+2026-12-07T22:53:13.7955401Z [INFO] Total time:  2.937 s
+2026-12-07T22:53:13.7955798Z [INFO] Finished at: 2026-12-07T22:53:13Z
+2026-12-07T22:53:13.7956285Z [INFO] ------------------------------------------------------------------------

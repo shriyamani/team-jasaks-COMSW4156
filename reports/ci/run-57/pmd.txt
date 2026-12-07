@@ -1,0 +1,40 @@
+﻿2026-12-07T22:53:13.8683649Z ##[group]Run ./mvnw -B pmd:pmd pmd:check
+2026-12-07T22:53:13.8684001Z [36;1m./mvnw -B pmd:pmd pmd:check[0m
+2026-12-07T22:53:13.8714601Z shell: /usr/bin/bash -e {0}
+2026-12-07T22:53:13.8714809Z env:
+2026-12-07T22:53:13.8715063Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-07T22:53:13.8715475Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+2026-12-07T22:53:13.8715782Z ##[endgroup]
+2026-12-07T22:53:14.9544051Z [INFO] Scanning for projects...
+2026-12-07T22:53:15.1172048Z [INFO] Loaded 24796 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+2026-12-07T22:53:15.3834332Z [INFO] 
+2026-12-07T22:53:15.3861881Z [INFO] -------------------------< com.jasaks:jasaks >--------------------------
+2026-12-07T22:53:15.3862488Z [INFO] Building  0.0.1-SNAPSHOT
+2026-12-07T22:53:15.3862982Z [INFO]   from pom.xml
+2026-12-07T22:53:15.3863389Z [INFO] --------------------------------[ jar ]---------------------------------
+2026-12-07T22:53:15.6793098Z [INFO] 
+2026-12-07T22:53:15.6805579Z [INFO] --- pmd:3.28.0:pmd (default-cli) @ jasaks ---
+2026-12-07T22:53:15.7094185Z [INFO] Loaded 64 auto-discovered prefixes for remote repository apache.snapshots (prefixes-apache.snapshots.txt)
+2026-12-07T22:53:16.8301437Z [INFO] PMD version: 7.17.0
+2026-12-07T22:53:19.1235012Z [INFO] Downloading from central: https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-starter-parent/4.1.1/spring-boot-starter-parent-4.1.1-site.xml
+2026-12-07T22:53:19.2104934Z [INFO] Downloading from central: https://repo.maven.apache.org/maven2/org/springframework/boot/spring-boot-dependencies/4.1.1/spring-boot-dependencies-4.1.1-site.xml
+2026-12-07T22:53:19.2464528Z [WARNING] Unable to find a URL to the parent project. The parent menu will NOT be added.
+2026-12-07T22:53:19.2496301Z [INFO] Rendering content with org.apache.maven.skins:maven-fluido-skin:jar:2.0.0-M9 skin
+2026-12-07T22:53:19.4799446Z [INFO] 
+2026-12-07T22:53:19.4800252Z [INFO] >>> pmd:3.28.0:check (default-cli) > :pmd @ jasaks >>>
+2026-12-07T22:53:19.4824014Z [INFO] 
+2026-12-07T22:53:19.4824669Z [INFO] --- pmd:3.28.0:pmd (pmd) @ jasaks ---
+2026-12-07T22:53:19.4963292Z [INFO] PMD version: 7.17.0
+2026-12-07T22:53:20.4068106Z [WARNING] Unable to find a URL to the parent project. The parent menu will NOT be added.
+2026-12-07T22:53:20.4084569Z [INFO] Rendering content with org.apache.maven.skins:maven-fluido-skin:jar:2.0.0-M9 skin
+2026-12-07T22:53:20.4387706Z [INFO] 
+2026-12-07T22:53:20.4388589Z [INFO] <<< pmd:3.28.0:check (default-cli) < :pmd @ jasaks <<<
+2026-12-07T22:53:20.4400255Z [INFO] 
+2026-12-07T22:53:20.4400671Z [INFO] 
+2026-12-07T22:53:20.4401180Z [INFO] --- pmd:3.28.0:check (default-cli) @ jasaks ---
+2026-12-07T22:53:20.4418775Z [INFO] ------------------------------------------------------------------------
+2026-12-07T22:53:20.4419479Z [INFO] BUILD SUCCESS
+2026-12-07T22:53:20.4420038Z [INFO] ------------------------------------------------------------------------
+2026-12-07T22:53:20.4420868Z [INFO] Total time:  5.519 s
+2026-12-07T22:53:20.4422073Z [INFO] Finished at: 2026-12-07T22:53:20Z
+2026-12-07T22:53:20.4428603Z [INFO] ------------------------------------------------------------------------
