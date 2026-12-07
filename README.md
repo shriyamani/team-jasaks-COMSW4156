@@ -7,6 +7,22 @@ COMSW4156 Advanced Software Engineering
 ### Overview
 This general-purpose space booking/reservation service will allow client programs to find, reserve, modify and cancel reservations for different spaces. The service is responsible for preventing overlapping reservations, checking that a space can accommodate the requested amount of people and ranking spaces based on a booker’s preferences, and optimally calculating reservation prices based on the space, duration, capacity, or pricing rules. It can also provide usage reports showing metrics like space utilization, space assignments, average reservation duration, peak booking time, and revenue for paid places. The service will maintain its own datastore of spaces, clients, and reservations.
 
+### Changes from the proposal
+
+Everything in the proposal's seven operations is implemented, with these differences:
+
+| Proposal | What we built | Why |
+|---|---|---|
+| Search ranks spaces "based on a booker's preferences" | Search **filters** by place, time window, minimum capacity and amenities, and returns every matching space with its estimated price. It does not sort or score the results. | The filters already express the booker's requirements. A ranking needs a scoring rule (price? best fit of capacity?) that the proposal never defined, so we left ordering to the client. |
+| Prices from "pricing rules" (space, duration, capacity) | One flat **hourly rate** per space, charged per minute of the booking (`hourlyRate × hours`, rounded to cents). | Simple, predictable pricing was enough for both client use cases; more rules (peak hours, group discounts) can be added in `ReservationService` without changing the API. |
+| Search input is a **Place ID** | `GET /api/spaces/search` takes a **place name** (`placeName`). | Names are what a person types. Place names are unique in the database, so a name identifies one place. Our client turns a typed place ID into its name before searching. |
+| Register/Update Space takes **operating hours** and a **cancellation policy** | Operating hours and the refund policy belong to the **Place**, shared by all its spaces. There is no endpoint to create places; they are loaded with SQL (see [Seeding test data](#seeding-test-data)). | Every room in a building has the same opening hours and refund rule, so storing them once per place avoids conflicting values between rooms. |
+| Updating a space re-checks existing reservations and cancels those that no longer fit | `PUT /api/spaces/{spaceId}` updates the space only. Existing reservations are kept as booked. A space with any reservation cannot be **deleted** (`409`). | Cancelling people's bookings automatically as a side effect of an edit was confusing behavior; the client can list and cancel affected reservations itself. |
+| Status `COMPLETED` for finished reservations | `COMPLETED` exists in `ReservationStatus` and is handled everywhere (it cannot be cancelled, and reports count it), but **nothing sets it** yet. A past reservation stays `CONFIRMED`; the rules about past bookings (no modifying or cancelling once started) compare the reservation's times with the current time instead. | Setting it would need a scheduled job; every rule that depends on it already works from the reservation times. |
+| Two client programs (booking client and usage-report client) | One client, the **Room Booking Client** in `client-app/`. Its "My Usage" tab gives each booker their own spending and hours. The place-wide report is available through `GET /api/reports/spaces`, but no client shows it. | The assignment asks for one demoable client; we put our time into the booking client and its end-to-end tests. |
+
+Added beyond the proposal: client instance registration and tracking (`POST /api/clients`, `X-Client-ID`), booker registration and lookup (`POST /api/bookers`, `GET /api/bookers/{bookerId}`), and an API key on the cloud service.
+
 ### Skeleton Code ###
 
 This repository was bootstrapped using the website https://start.spring.io/.
@@ -566,6 +582,7 @@ These assume the seed data above (place `1`, "Butler Library", open 08:00–22:0
 | What the client tries | Request | Result | Why |
 |---|---|---|---|
 | Double-book a room | Book Room A 11:00–13:00 while a 10:00–12:00 booking exists | `409 Conflict` | The service rejects overlapping non-cancelled reservations. (Back-to-back bookings like 12:00–13:00 are allowed.) |
+
 | Squeeze too many people in | Book Room A (capacity 8) with `"groupSize": 20` | `400 Bad Request` | Group size cannot exceed the space's capacity. |
 | Book outside opening hours | Book 21:00–23:00 at a place that closes at 22:00 | `422 Unprocessable Content` | Reservations must fall inside the place's operating hours. |
 | Book an overnight slot | `startTime` 2026-12-01T20:00, `endTime` 2026-12-02T09:00 | `422 Unprocessable Content` | A reservation must fall within one calendar day. |
@@ -678,7 +695,7 @@ Each run registers its own two client instances (`POST /api/clients`) and its ow
 
 Every push triggers [`.github/workflows/ci.yml`](.github/workflows/ci.yml) on `ubuntu-latest` with JDK 17:
 1. `./mvnw -B clean test` — runs the full test suite (unit, API/controller, class, internal integration, and Testcontainers external integration tests) and generates the JaCoCo coverage report.
-2. `./mvnw -B checkstyle:check` — enforces `checkstyle.xml` across main and test sources.
+2. `./mvnw -B checkstyle:check` — enforces `checkstyle.xml` on the service code in `src/main/java`.
 3. `./mvnw -B pmd:pmd pmd:check` — runs PMD static analysis (`bestpractices`, `errorprone`, `performance`) and fails on any violation.
 4. Uploads `target/site/jacoco/` and `target/reports/pmd.html` as workflow artifacts.
 
@@ -723,7 +740,7 @@ The application code is the same as for local runs. Cloud Run sets the `DB_URL`,
 **Mocking framework used:**
 - Mockito (JUnit 5 integration): mocks repositories in the service unit tests
 
-All of these come from `spring-boot-starter-test` in `pom.xml`. Tests run against H2, configured in `src/test/resources/application.properties`, so Docker is not needed for testing.
+All of these come from `spring-boot-starter-test` in `pom.xml`. Most tests run against H2, configured in `src/test/resources/application.properties`. The external integration tests (`@Tag("external")`) start a real PostgreSQL database with **Testcontainers**, so **Docker must be running** for the full `mvn clean test`. CI's `ubuntu-latest` runner has Docker, so they run there too.
 
 | Test suite | Location | What it covers |
 |---|---|---|
@@ -749,7 +766,7 @@ API tests use **Postman**, and run from the command line with **Newman** (Postma
 
 | File | Purpose |
 |---|---|
-| `postman/jasaks.postman_collection.json` | Postman collection: 43 requests with 63 assertions covering all 11 endpoints, including their error codes |
+| `postman/jasaks.postman_collection.json` | Postman collection: 46 requests with 69 assertions covering 12 of the 14 endpoints (every endpoint except the two booker endpoints, which `BookerApiTest` covers), including their error codes. The first request registers a client; every later request sends its `X-Client-ID` |
 | `postman/seed.sql` | Test place and bookers the collection depends on |
 
 The requests are grouped into folders by endpoint and must run in order, because later requests reuse IDs saved by earlier ones (e.g. `spaceId`, `reservationId`). Each run creates a new space, so the collection can be run repeatedly against the same database.
@@ -788,9 +805,13 @@ Current results (**504 tests, 0 failures**): **90.83% branch coverage** (198/218
 
 The raw JaCoCo report from the latest run, with coverage counts for every class, is committed at [`reports/jacoco.csv`](reports/jacoco.csv).
 
+![Test run: 504 tests, 0 failures](reports/tests-passing.png)
+
+![JaCoCo coverage summary: 90% branch coverage](reports/coverage.png)
+
 ## Style Checking
 
-We use **Checkstyle** with a custom ruleset in `checkstyle.xml`. The ruleset applies to both main and test code.
+We use **Checkstyle** with a custom ruleset in `checkstyle.xml`, based on Sun's `sun_checks.xml` (80-character lines, Javadoc on every class and method, no unused imports). It checks the service code in `src/main/java`; test code is not checked, which is the Maven Checkstyle plugin's default.
 
 **From the root directory, run:**
 ```bash
@@ -830,7 +851,12 @@ The review reports are [`ai-review-before-2026-12-01.md`](reports/static-analysi
 
 ## Third-Party Code
 
-No third-party source code is copied into this repository. All libraries (Spring Boot, Hibernate, PostgreSQL and H2 drivers, JUnit, Mockito, JaCoCo, Checkstyle) are pulled in by Maven from Maven Central, as declared in `pom.xml`. The project skeleton was generated with [Spring Initializr](https://start.spring.io/).
+No third-party source code is copied into this repository. Every library is downloaded by a package manager from its public registry when you build:
+
+- **Service (Maven, from Maven Central, declared in `pom.xml`):** Spring Boot (web, data JPA, validation, test), Hibernate, the PostgreSQL and H2 JDBC drivers, JUnit 5, Mockito, Testcontainers (PostgreSQL module), and the build plugins JaCoCo, Checkstyle and PMD.
+- **Client (npm, from the npm registry, declared in `client-app/package.json`):** React and React DOM, Vite with `@vitejs/plugin-react`, and Vitest with `@vitest/ui` for the end-to-end tests. `node_modules/` is not committed.
+
+The project skeleton was generated with [Spring Initializr](https://start.spring.io/).
 
 ## Project Management
 

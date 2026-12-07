@@ -40,7 +40,7 @@ public service method or closely related set of methods:
 
 | Test class | `@Nested` groups |
 |---|---|
-| `ReservationServiceTest` | `ListOperations`, `CancelOperations`, `CreateOperations`, `ModifyOperations` |
+| `ReservationServiceTest` | `ListOperations`, `CancelOperations`, `CreateOperations`, `ModifyOperations`, `ClientChecks` |
 | `ReportServiceTest` | `Validation`, `SingleSpaceMetrics`, `AllSpaces` |
 | `SpaceServiceTest` | `ReadOperations`, `CreateOperations`, `UpdateOperations`, `DeleteOperations`, `SearchOperations`, `PlaceLookupOperations` |
 | `BookerServiceTest` | `LookupOperations`, `RegisterOperations` |
@@ -67,21 +67,24 @@ ordering constraints.
 | `spaceId` | `null` or exact space ID match | Unknown/mismatched ID | N/A | `testPlaceAndSpaceFilters` |
 | Repository result | Empty or any status | N/A | Cancelled reservations are still listed | `testEmptyRepositoryResult`, `testCancelledReservationIsListed` |
 
-### `createReservation(ReservationRequest)`
+### `createReservation(ReservationRequest, clientId)`
 
 | Input | Valid partitions | Invalid partitions | Boundary cases | Tests |
 |---|---|---|---|---|
+| `clientId` | Registered client ID | ID that was never registered (401, nothing saved) | N/A | `testCreateValidReservation`, `ClientChecks.testCreateRejectsUnregisteredClient` |
 | `startTime` / `endTime` | `end > start`, future, same date, inside hours | `end <= start`; past start; cross-day; outside hours | 1-minute and sub-minute windows | `testCreateValidReservation`, `testCreateOneMinuteReservation`, `testCreateSubMinuteReservation`, `testCreateRejectsUnorderedWindow`, `testCreateRejectsPastStart`, `testCreateRejectsHoursOutsideOperatingWindow`, `testCreateRejectsCrossDayWindow` |
 | `bookerId` | Existing booker | Missing booker | N/A | `testCreateValidReservation`, `testCreateRejectsMissingBooker` |
 | `spaceId` | Existing space | Missing space | N/A | `testCreateValidReservation`, `testCreateRejectsMissingSpace` |
 | `groupSize` | `1..capacity` | `> capacity` | `groupSize == capacity` allowed; `capacity + 1` rejected | `testCreateAtCapacityBoundary`, `testCreateAboveCapacityBoundary` |
 | Overlap result | `false` | `true` | N/A | `testCreateValidReservation`, `testCreateRejectsOverlap` |
 | Price | Positive rate × billable hours | N/A | 1 minute rounds to `0.42`; 30 seconds truncates to `0.00` | `testCreateValidReservation`, `testCreateOneMinuteReservation`, `testCreateSubMinuteReservation` |
+| `createdByClientId` | Set to the caller's `clientId` | N/A | N/A | `ClientChecks.testCreateRecordsClientId` |
 
-### `modifyReservation(reservationId, ReservationUpdateRequest)`
+### `modifyReservation(reservationId, ReservationUpdateRequest, clientId)`
 
 | Input | Valid partitions | Invalid partitions | Boundary cases | Tests |
 |---|---|---|---|---|
+| `clientId` | Registered client ID | ID that was never registered (401, nothing saved) | N/A | `testModifyWithOnlyBookerId`, `ClientChecks.testModifyRejectsUnregisteredClient` |
 | `reservationId` | Existing reservation | Missing reservation | N/A | `testModifyWithOnlyBookerId`, `testModifyMissingReservation` |
 | `bookerId` | Existing owner | Missing booker; different booker | N/A | `testModifyWithOnlyBookerId`, `testModifyMissingBooker`, `testModifyByWrongBooker` |
 | Status | `CONFIRMED`, `COMPLETED` | `CANCELLED` | N/A | `testModifyWithOnlyBookerId`, `testModifyCancelledReservation` |
@@ -91,10 +94,11 @@ ordering constraints.
 | Merged `groupSize` | `<= capacity` | `> capacity` | Above-capacity boundary rejected | `testModifyAllProvidedFields`, `testModifyRejectsGroupAboveCapacity` |
 | Overlap result | `false` with self excluded | `true` | `hasOverlapExcluding` receives the reservation ID | `testModifyWithOnlyBookerId`, `testModifyRejectsOverlap` |
 
-### `cancelReservation(reservationId, bookerId)`
+### `cancelReservation(reservationId, bookerId, clientId)`
 
 | Input | Valid partitions | Invalid partitions | Boundary cases | Tests |
 |---|---|---|---|---|
+| `clientId` | Registered client ID | ID that was never registered (401, nothing saved) | N/A | `testCancelWithPartialRefund`, `ClientChecks.testCancelRejectsUnregisteredClient` |
 | `reservationId` | Existing reservation | Missing reservation | N/A | `testCancelWithPartialRefund`, `testCancelMissingReservation` |
 | `bookerId` | Exact owner match | Different/blank ID | N/A | `testCancelWithPartialRefund`, `testCancelByWrongBooker` |
 | Status | `CONFIRMED` | `COMPLETED`, `CANCELLED` | N/A | `testCancelWithPartialRefund`, `testCancelNonConfirmedReservation` |

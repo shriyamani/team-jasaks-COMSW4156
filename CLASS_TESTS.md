@@ -5,13 +5,13 @@ This is documentation of the class and integration tests.It lists which classes 
 There are two kinds of "repositories" here:
 
 - **The real repositories** are the interfaces in `src/main/java/com/jasaks/repository/`. Spring turns them into database queries when the app runs. They already exist, and nothing here changes them.
-- **The in-memory repositories** are all in one test file, `src/test/java/com/jasaks/support/InMemoryRepositories.java`. It holds four nested classes, `Reservations`, `Spaces`, `Places` and `Bookers`, which stand in for the four real ones during class tests. It isn't a folder of separate files.
+- **The in-memory repositories** are all in one test file, `src/test/java/com/jasaks/support/InMemoryRepositories.java`. It holds five nested classes, `Reservations`, `Spaces`, `Places`, `Bookers` and `Clients`, which stand in for the five real ones during class tests. It isn't a folder of separate files.
 
 Every class test is tagged `@Tag("class")`, so `mvn test -Dgroups=class` runs just these.
 
 ### support/InMemoryRepositories.java
 
-This file holds no tests. It provides `Reservations`, `Spaces`, `Places` and `Bookers`, which store entities in a map and answer the queries the services use. `fake(SomeRepository.class, impl)` turns one of them into a repository the service accepts. If a service calls a repository method that isn't faked, the test fails with "is not faked" instead of silently returning null.
+This file holds no tests. It provides `Reservations`, `Spaces`, `Places`, `Bookers` and `Clients`, which store entities in a map and answer the queries the services use. `fake(SomeRepository.class, impl)` turns one of them into a repository the service accepts. If a service calls a repository method that isn't faked, the test fails with "is not faked" instead of silently returning null.
 
 The query methods copy the rules of the real JPQL queries. `ReservationRepositoryTest` checks the real queries against a database, so if a query changes, change its copy here too.
 
@@ -198,6 +198,24 @@ Our services and DTOs together with Spring MVC and JPA's lazy loading.
 | `unprocessable`                             | Search outside opening hours: 422                                                           |
 | `validationFailureIsAProblemToo`            | A Bean Validation failure is also a ProblemDetail body                                      |
 | `malformedJsonIsABadRequestNotAServerError` | Broken JSON gives 400, not 500                                                              |
+| `unauthorized`                              | Cancelling with an unregistered `X-Client-ID`: 401, `application/problem+json`, detail "Unknown client: not-registered" |
+
+## Reuse of unit and API tests
+
+Several class and integration tests re-run a scenario that a unit or API test already covers, but with the test doubles replaced by real objects. The unit test checks the service's logic against a mocked answer; the reused test checks that the real collaborator gives that answer.
+
+| Scenario | Unit / API test (with test doubles) | Reused with real objects | What is swapped in |
+|---|---|---|---|
+| Overlapping booking is refused | `ReservationServiceTest.testCreateRejectsOverlap` (Mockito `hasOverlap` returns true) | `ServiceRepositoryIntegrationTest.anActiveReservationBlocksAnOverlappingOne`, `ReservationRepositoryTest.HasOverlap` | The real `hasOverlap` JPQL query on H2, then on Postgres |
+| A booking doesn't conflict with itself | `ReservationServiceTest.testModifyRejectsOverlap` (checks `hasOverlapExcluding` gets the id), `ReservationApiTest.ModifyReservation.shrinkingItsOwnWindowDoesNotConflictWithItself` | `ServiceRepositoryIntegrationTest.modifyDoesNotConflictWithItself`, `ReservationServiceClassTest.aBookingOnlyConflictsWithOtherBookingsNotItself` | The real `hasOverlapExcluding` query; the in-memory `Reservations` |
+| A cancelled booking frees its slot | `ReservationApiTest.CreateReservationBoundaries.acceptsASlotFreedByACancellation` | `ServiceRepositoryIntegrationTest.aCancelledReservationDoesNotBlockANewBooking`, `ReservationRepositoryTest.HasOverlap.cancelledReservationIsIgnored` | Calls the service directly with real repositories, then the query on Postgres |
+| Unknown booker is rejected | `ReservationServiceTest.testCreateRejectsMissingBooker` (mocked `findById` returns empty) | `ServiceRepositoryIntegrationTest.anUnknownBookerIsRejectedByTheRealLookup` | The real `BookerRepository` |
+| A space with reservations can't be deleted | `SpaceServiceTest.testDeleteSpaceWithReservationsThrowsConflict` | `ServiceRepositoryIntegrationTest.aSavedReservationBlocksDeletingTheSpace`, `SpaceServiceClassTest.aBookingHidesTheSpaceFromSearchAndBlocksDeletion` | Real and in-memory repositories |
+| Amenity matching ignores case | `SpaceServiceTest.testSearchNormalizesAmenityCase` | `ServiceRepositoryIntegrationTest.amenitiesSavedOnCreateAreMatchedBySearch` | Amenities saved to and read from the real `space_amenities` table |
+| A taken booker id is a conflict | `BookerServiceTest.testRegisterDuplicateIdThrowsConflict`, `BookerApiTest.RegisterBooker.rejectsATakenBookerIdAndKeepsTheOriginal` | `BookerServiceClassTest.registeringATakenIdIsAConflictAndKeepsTheFirstBooker`, `ServiceRepositoryIntegrationTest.aTakenIdIsRefusedAndTheSavedBookerIsUnchanged`, `ConcurrentRegistrationTest` | In-memory `Bookers`, the real repository, then two real threads on Postgres |
+| Two clients with the same name get different ids | `ClientServiceTest.testDuplicateNameCreatesSeparateClients`, `ClientApiTest.twoClientsWithTheSameNameGetDifferentIds` | `ServiceRepositoryIntegrationTest.eachRegistrationGetsItsOwnRow` | The real `ClientRepository` |
+| Only one of two bookings for one slot succeeds | `ReservationApiTest.CreateReservation.rejectsAnOverlappingReservation` (one after the other) | `DoubleBookingTest.onlyOneOfTwoSimultaneousBookingsSucceeds` | Two real threads at the same time on Postgres, with the space row lock |
+| Error codes reach the caller as problem details | API tests for 400/401/403/404/409/422 | `WebLayerIntegrationTest.ErrorResponses` | Real services and repositories behind Spring MVC's error handling |
 
 ## External integration tests
 
